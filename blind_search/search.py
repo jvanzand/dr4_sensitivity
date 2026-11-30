@@ -20,6 +20,10 @@ every trend order up to the current one and the lowest-BIC combination kept
 warranted is dropped). The simulated threshold uses the
 same statistic.
 
+Jitter (`jitter_prior`): None = each channel's jitter fitted to the data
+alone; 'pairs' = the scan-pair term is added to every jitter fit (model.py;
+2026-11-30, off by default until tested).
+
 Test mode:  python -I blind_search/search.py --test
 """
 
@@ -40,7 +44,7 @@ def run_search(stack, executor=None, M=50, fap=1e-3, max_companions=4,
                seed=0, keep=20, noise='fitted', truth=(), label='',
                out_dir=None, pmin=20.0, tol=0.03,
                truth_label='injected / published period', verbose=True,
-               method='sim', save_dir=None, e_max=None, max_trend=0):
+               method='sim', save_dir=None, e_max=None, max_trend=0, jitter_prior=None):
     """Run the search on `stack`. Returns dict(known, steps, periods, trend,
     trend_log, stack): `steps`
     is one dict per search step with the peak, its period, the threshold,
@@ -58,8 +62,13 @@ def run_search(stack, executor=None, M=50, fap=1e-3, max_companions=4,
     `max_trend` = highest trend order allowed (0 = no trend, the default of
     the injection map and reliability tests; 2 = up to curvature / jerk); the
     returned `stack` is at the final trend order (its coefficients follow
-    `stack.baseline_names`), `trend_log` lists every trend test."""
+    `stack.baseline_names`), `trend_log` lists every trend test.
+    `jitter_prior` = None or 'pairs' (`model.Stack.with_jitter_prior`); each
+    step records the fitted jitter (`jitter`, with the pair term if on) and the
+    pair-only estimate (`jitter_pairs`: s and its interval per astrometric
+    channel, `model.Stack.pair_jitter`)."""
     import plots
+    stack = stack.with_jitter_prior(jitter_prior)
     if e_max is not None:
         fit.set_e_max(e_max)
     pmax = 2*stack.span
@@ -111,6 +120,7 @@ def run_search(stack, executor=None, M=50, fap=1e-3, max_companions=4,
                    spurious=bool(detected and truth and match is None),
                    n_fake_ge=int(np.sum(sim['maxima'] >= peak)) if sim else None,
                    jitter=float(np.sqrt(sim['jitter2'][0])) if sim else None,
+                   jitter_prior=jitter_prior, jitter_pairs=stack.pair_jitter() if stack.has_astro else [],
                    time=time.time() - t0, dbic=d,
                    maxima=sim['maxima'] if sim else None,
                    known_before=list(known), known_after=new_known)
@@ -194,7 +204,7 @@ def save_step(save_dir, rec, periods, sim, meta):
                known_after=np.array(rec['known_after'] or [], float).reshape(-1, 3),
                decision=json.dumps({k: rec.get(k) for k in ('step', 'method', 'peak', 'P', 'thr', 'thr_sd',
                                                             'detected', 'matched', 'spurious', 'n_fake_ge',
-                                                            'jitter', 'time', 'trend_before', 'trend_after',
+                                                            'jitter', 'jitter_prior', 'jitter_pairs', 'time', 'trend_before', 'trend_after',
                                                             'trend_moves')}, default=float),
                meta=json.dumps(meta, default=float))
     if sim is not None:
@@ -249,4 +259,6 @@ if __name__ == '__main__':
         r = run_search(s, M=10, max_companions=2, truth=[300.0], keep=0)
         sm = summarize(r)
         assert sm['n_found'] >= 1 and sm['n_matched'] == 1 and sm['n_spurious'] == 0, sm
-        print('search.py test passed:', sm)
+        r2 = run_search(s, M=10, max_companions=2, truth=[300.0], keep=0, jitter_prior='pairs')
+        assert summarize(r2)['n_matched'] == 1 and r2['steps'][0]['jitter_pairs'][0]['Q'] == 30, summarize(r2)
+        print('search.py test passed:', sm, '| with pairs:', summarize(r2))

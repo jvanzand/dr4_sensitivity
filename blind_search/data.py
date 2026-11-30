@@ -32,6 +32,7 @@ class Channel:
     sinpsi: np.ndarray = None       # astro: sin and cos of the scan position angle
     cospsi: np.ndarray = None
     fal: np.ndarray = None          # astro: along-scan parallax factor
+    pairs: np.ndarray = None        # astro: (Q, 2) row indices of scan pairs (`scan_pairs`); None = from t
 
     def __len__(self):
         return len(self.t)
@@ -84,6 +85,29 @@ def load_gaia_dr4(path, name='gaia_dr4', reduction='tutorial', seed=0, nboot=256
     return Channel('astro', name, d.epoch.to_numpy(), d.centroid_pos_al.to_numpy(),
                    d.centroid_pos_error_al.to_numpy(), np.sin(psi), np.cos(psi),
                    d.parallax_factor_al.to_numpy())
+
+
+PAIR_GAP_H = (1.5, 2.1)   # h; Gaia's two fields of view are 1.775 h apart along the scan
+
+
+def scan_pairs(t, gap_h=PAIR_GAP_H):
+    """Scan pairs of one astrometric channel: consecutive transits whose gap
+    is within `gap_h` (hours), i.e. one transit in each Gaia field of view on
+    the same scan. Greedy in time order, so each transit is in at most one
+    pair. `t` in days (any order). Returns a (Q, 2) integer array of row
+    indices into `t` (earlier transit first). The DR4 files carry no
+    field-of-view column, so the pairs come from the timing alone."""
+    t = np.asarray(t, float)
+    o = np.argsort(t)
+    lo, hi = gap_h[0]/24, gap_h[1]/24
+    out, k = [], 0
+    while k < len(o) - 1:
+        if lo <= t[o[k + 1]] - t[o[k]] <= hi:
+            out.append((o[k], o[k + 1]))
+            k += 2
+        else:
+            k += 1
+    return np.array(out, int).reshape(-1, 2)
 
 
 def _rv_channels(t, rv, err, label, prefix='rv:'):
@@ -230,4 +254,7 @@ if __name__ == '__main__':
         tb, yb, eb, db = bin_nightly([0.0, 0.1, 0.2, 5.0, 0.15], [1.0, 3.0, 2.0, 7.0, 9.0],
                                      [1.0, 1.0, 2.0, 1.0, 1.0], ['a', 'a', 'a', 'a', 'b'])
         assert len(tb) == 3 and abs(yb[0] - 2.0) < 1e-12 and abs(eb[0] - 1/1.5) < 1e-12, (tb, yb, eb)
+        pr = scan_pairs(g.t)
+        assert len(pr) == 30 and len(np.unique(pr)) == 60, len(pr)
+        assert len(scan_pairs([0.0, 1.8/24, 3.6/24, 10.0])) == 1
         print(f'data.py test passed: Gaia-4 {len(g)} transits over {span([g])/365.25:.2f} yr')

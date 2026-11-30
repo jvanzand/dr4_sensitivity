@@ -76,6 +76,7 @@ def presentation_figure(stem, out_dir=OUT_DIR):
     import matplotlib.pyplot as plt
     s = json.load(open(os.path.join(bm.RESULTS, stem, 'summary.json')))
     stack, truth = bm.load(stem)
+    stack = stack.with_jitter_prior(bm.run_jitter_prior(stem))
     comps = truth['companions']
     targets = [c for c in comps if c.get('role') != 'trend']
     tcs = [c for c in comps if c.get('role') == 'trend']

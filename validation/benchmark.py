@@ -125,6 +125,17 @@ def match(found, truth, tol):
     return rows, [found[i] for i in left]
 
 
+JITTER_PRIOR = {'none': None, 'pairs': 'pairs'}     # toml has no null
+
+
+def run_jitter_prior(stem):
+    """The jitter prior a saved run used (its summary.json settings; None if
+    absent), so figures are redrawn with the same jitter fit."""
+    p = os.path.join(RESULTS, stem, 'summary.json')
+    s = json.load(open(p))['settings'] if os.path.exists(p) else {}
+    return JITTER_PRIOR[s.get('jitter_prior', 'none')]
+
+
 def run(system=None):
     import search
     cfg = config()
@@ -145,7 +156,8 @@ def run(system=None):
         res = search.run_search(stack, M=s['M'], fap=s['fap'], pmin=s['pmin_d'],
                                 max_companions=s['max_companions'], truth=periods, tol=s['match_tol'],
                                 label=stem, out_dir=out, save_dir=out, truth_label='injected period',
-                                e_max=s.get('e_max'), max_trend=s.get('max_trend', 0))
+                                e_max=s.get('e_max'), max_trend=s.get('max_trend', 0),
+                                jitter_prior=JITTER_PRIOR[s.get('jitter_prior', 'none')])
         found = found_orbits(res['stack'], res['known'])
         rows, spurious = match(found, truth, s['match_tol'])
         steps = [{k: v for k, v in st.items() if k not in ('dbic', 'maxima', 'known_before', 'known_after')}
@@ -244,6 +256,7 @@ def summary_figure(stem):
     import synthetic_dr4 as sd
     s = json.load(open(os.path.join(RESULTS, stem, 'summary.json')))
     stack, truth = load(stem)
+    stack = stack.with_jitter_prior(run_jitter_prior(stem))
     cfg = s['settings']
     pmin, pmax = cfg['pmin_d'], 2*stack.span
     sig = float(np.median(stack.err))
@@ -385,6 +398,7 @@ def redraw(system=None):
     cfg = config()
     for name, label, seed, stem in datasets(cfg, system):
         stack, _ = load(stem)
+        stack = stack.with_jitter_prior(run_jitter_prior(stem))
         out = os.path.join(RESULTS, stem)
         k = 1
         while os.path.exists(os.path.join(out, f'step{k}.npz')):
