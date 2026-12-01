@@ -7,7 +7,8 @@ frozen synthetic datasets, and searches of real DR4 data, whose summary.json has
 key). Forecast SNR = alpha_min / sigma_FOV from sample/census_table.csv (`snr`: alpha_min
 from M sin i, sigma_FOV from gaiamock; one value per companion), matched by `pl_name`.
 Only targets are drawn (role 'target'; 'sample' in real-data runs): trend and context
-companions are not scored. Period: the injected period (synthetic) or the reference RV
+companions are not scored, and resonance-flagged companions (period ratio within 1% of
+a low-order ratio; sample/catalog.py) are omitted (Judah, 2026-12-01). Period: the injected period (synthetic) or the reference RV
 fit's period (real; drawn as a star over the companion's marker).
 
 Usage: python -I validation/recovery_plot.py [RESULTS_DIR] [--test]
@@ -30,14 +31,19 @@ SNR_CUT = 1.5          # census "plausibly recoverable" cut (Lammers & Winn 2025
 
 
 def load(res_dir, limit=None):
-    """One row per target companion per dataset."""
+    """One row per target companion per dataset; resonance-flagged companions
+    (sample/catalog.py `resonance_member`) are omitted (Judah, 2026-12-01)."""
     snr = pd.read_csv(os.path.join(ROOT, 'sample/census_table.csv')).set_index('pl_name')['snr']
+    cat = pd.read_csv(os.path.join(ROOT, 'sample/stage1_catalog.csv'), usecols=['pl_name', 'resonance_member'])
+    resonant = set(cat.pl_name[cat.resonance_member])
     rows = []
     for p in sorted(glob.glob(os.path.join(res_dir, '*', 'summary.json')))[:limit]:
         s = json.load(open(p))
         real = 'data' in s
         for c in s['companions']:
             if c.get('role', 'target') not in ('target', 'sample'):
+                continue
+            if c['name'] in resonant:
                 continue
             if c['name'] not in snr.index:
                 raise KeyError(f"{c['name']} ({s['dataset']}) not in sample/census_table.csv")
@@ -150,7 +156,7 @@ def plot(t, out, spans, pmin=20.0):
     ax.set_title(f"Blind DR4 astrometric search (scan-pair jitter prior): recovery of known companions\n"
                  f"{syn.dataset.nunique()} synthetic datasets ({syn.system.nunique()} systems x {nmax} seeds), "
                  f"{real.dataset.nunique()} real pre-release; recovered = period within 25%; "
-                 f"(n/{nmax}) = seeds recovered", fontsize=17)
+                 f"(n/{nmax}) = seeds recovered; resonance-flagged companions omitted", fontsize=17)
     ax.legend(loc='upper center', bbox_to_anchor=(0.5, -0.1), ncol=2, fontsize=13, markerscale=0.7)   # below the axes: no data there
     completeness(axc, comp, pmin)
     axc.legend(loc='upper center', bbox_to_anchor=(0.5, -0.1), ncol=2, fontsize=13)
