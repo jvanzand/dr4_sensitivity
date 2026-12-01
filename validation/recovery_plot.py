@@ -61,16 +61,62 @@ def short(name):
     return name
 
 
+MAX_LABELS = 40        # label companions (SNR >= 1) only when the set has at most this many companions
+BIN_DEX = 0.5          # width (dex) of the forecast-SNR bins of the completeness panel; edges at multiples of it
+
+
+def wilson(k, n, z=1.0):
+    """Wilson score interval (z = 1: 68%) of a binomial fraction k/n."""
+    p, d = k/n, 1 + z**2/n
+    c = (p + z**2/(2*n))/d
+    h = z*np.sqrt(p*(1 - p)/n + z**2/(4*n**2))/d
+    return c - h, c + h
+
+
+def completeness(ax, comp, pmin):
+    """Fraction of datasets recovered per forecast-SNR bin, one curve per period range;
+    each companion's own fraction drawn faintly behind."""
+    groups = [('P <= DR4 span', (comp.P >= pmin) & (comp.P <= comp.span), 'C0', 'o'),
+              ('DR4 span < P <= 2 x DR4 span', (comp.P > comp.span) & (comp.P <= 2*comp.span), 'C3', 's')]
+    lg = np.log10(comp.snr)
+    edges = 10**np.arange(np.floor(lg.min()/BIN_DEX)*BIN_DEX, lg.max() + BIN_DEX + 1e-9, BIN_DEX)
+    for lab, m, col, mk in groups:
+        c = comp[m]
+        if not len(c):
+            continue
+        ax.scatter(c.snr, c.k/c.n, color=col, marker=mk, s=60, alpha=0.25, zorder=2,
+                   label=f'one companion, {lab} ({len(c)})')
+        i = np.digitize(c.snr, edges) - 1
+        rows = []
+        for b in np.unique(i):
+            k, n = c.k[i == b].sum(), c.n[i == b].sum()
+            lo, hi = wilson(k, n)
+            rows.append((np.sqrt(edges[b]*edges[b + 1]), k/n, max(k/n - lo, 0), max(hi - k/n, 0), b))   # clip rounding at 0 and n
+        if rows:
+            x, f, el, eh, b = map(np.array, zip(*rows))
+            ax.errorbar(x, f, yerr=[el, eh], xerr=[x - edges[b], edges[b + 1] - x], fmt=mk, color=col,
+                        ms=13, mec='k', lw=2.5, capsize=5, zorder=4,
+                        label=f'all datasets in a half-dex SNR bin, {lab}\n(error bars: bin width; 68% Wilson interval)')
+    ax.axvline(SNR_CUT, color='k', ls='--', lw=2, label=f'census cut (SNR = {SNR_CUT:g})')
+    ax.set_xscale('log')
+    ax.set_ylim(-0.05, 1.05)
+    ax.set_xlabel(r'census forecast SNR $=\alpha_\mathrm{min}/\sigma_\mathrm{FOV}$')
+    ax.set_ylabel('fraction of synthetic datasets recovered')
+    ax.set_title(f'Completeness vs forecast SNR (targets with {pmin:g} d <= P <= 2 x DR4 span)', fontsize=17)
+
+
 def plot(t, out, spans, pmin=20.0):
     import matplotlib
     matplotlib.rc_file(os.path.join(ROOT, 'matplotlibrc'))
     import matplotlib.pyplot as plt
-    fig, ax = plt.subplots(figsize=(16, 11))
+    fig, (ax, axc) = plt.subplots(1, 2, figsize=(30, 11), gridspec_kw=dict(width_ratios=[1.25, 1]))
     syn, real = t[~t.real], t[t.real]
     from matplotlib.colors import BoundaryNorm
-    comp = syn.groupby('name').agg(P=('P', 'first'), snr=('snr', 'first'), k=('found', 'sum'), n=('found', 'size'))
+    syn = syn.assign(span=syn.dataset.map(spans))
+    comp = syn.groupby('name').agg(P=('P', 'first'), snr=('snr', 'first'), k=('found', 'sum'), n=('found', 'size'),
+                                   span=('span', 'median'))
     nmax = int(comp.n.max())
-    lo, hi = min(spans), max(spans)
+    lo, hi = min(spans.values()), max(spans.values())
     ax.axvspan(1e-3, pmin, color='0.88', zorder=0, label=f'not searched (P < {pmin:g} d)')
     ax.axvspan(2*hi, 1e7, color='0.78', zorder=0, label=f'not searched (P > 2 x DR4 span)')
     ax.axvspan(lo, hi, color='C2', alpha=0.25, zorder=0, label=f'DR4 time span ({lo:.0f}-{hi:.0f} d)')
@@ -92,8 +138,8 @@ def plot(t, out, spans, pmin=20.0):
         if (~g).any():
             ax.plot(real.P[~g], real.snr[~g], '*', mfc='w', mec='C1', mew=2, ms=17, zorder=4,
                     label='real pre-release DR4: not recovered')
-    for name, c in comp.iterrows():                          # label the companions with SNR >= 1
-        if c.snr >= 1.0:
+    for name, c in comp.iterrows():                          # label the companions with SNR >= 1 (small sets only)
+        if c.snr >= 1.0 and len(comp) <= MAX_LABELS:
             ax.annotate(f"{short(name)} ({int(c.k)}/{int(c.n)})", (c.P*10**0.07, c.snr*LABEL_DY.get(name, 1.0)),
                         fontsize=13, va='center', ha='left', zorder=5)
     ax.set_xscale('log')
@@ -106,6 +152,8 @@ def plot(t, out, spans, pmin=20.0):
                  f"{real.dataset.nunique()} real pre-release; recovered = period within 25%; "
                  f"(n/{nmax}) = seeds recovered", fontsize=17)
     ax.legend(loc='upper center', bbox_to_anchor=(0.5, -0.1), ncol=2, fontsize=13, markerscale=0.7)   # below the axes: no data there
+    completeness(axc, comp, pmin)
+    axc.legend(loc='upper center', bbox_to_anchor=(0.5, -0.1), ncol=2, fontsize=13)
     figtools.check_legends(fig)
     fig.savefig(out, dpi=150, bbox_inches='tight')
     plt.close(fig)
@@ -113,11 +161,11 @@ def plot(t, out, spans, pmin=20.0):
 
 
 def spans_of(t):
-    """DR4 time span (d) of each synthetic dataset, from its frozen CSV."""
-    out = []
+    """DR4 time span (d) of each synthetic dataset, from its frozen CSV: {dataset: span}."""
+    out = {}
     for ds in t[~t.real].dataset.unique():
         e = pd.read_csv(os.path.join(ROOT, 'validation/benchmarks', f'{ds}.csv'), usecols=['epoch']).epoch
-        out.append(float(e.max() - e.min()))
+        out[ds] = float(e.max() - e.min())
     return out
 
 
