@@ -52,7 +52,9 @@ def run_search(stack, executor=None, M=50, fap=1e-3, max_companions=4,
     """Run the search on `stack`. Returns dict(known, steps, periods, trend,
     trend_log, stack): `steps`
     is one dict per search step with the peak, its period, the threshold,
-    detected, matched (the truth period it matches, or None), spurious, the
+    detected (peak above the threshold), added (detected and below the cap:
+    at most `max_companions` are added; the step after the last one allowed
+    only tests whether one more signal is above the threshold), matched (the truth period it matches, or None), spurious, the
     number of noise-sampled datasets with a highest peak at or above the real
     one, the fitted jitter, the time, and the arrays (dbic, maxima) needed to
     redraw that step. With `out_dir` (and the simulated threshold) a summary
@@ -106,8 +108,9 @@ def run_search(stack, executor=None, M=50, fap=1e-3, max_companions=4,
         j = int(np.argmax(d))
         peak, P = float(d[j]), float(per[j])
         detected = peak > thr
+        added = detected and k < max_companions          # the last step only tests: no companion beyond the cap
         new_known, new_stack, moves, P_match = None, stack, [], P
-        if detected:
+        if added:
             if stack.trend:
                 new_stack, new_known, moves = add_with_trend_choice(stack, known, per, fap)
                 P_match = new_known[-1][0]            # the new companion's refit period
@@ -115,16 +118,16 @@ def run_search(stack, executor=None, M=50, fap=1e-3, max_companions=4,
                 new_known = fit.add_and_refit(stack, known, P)[0]
             trend_log += moves
         match = None
-        if detected:
+        if added:
             near = [p for p in unmatched if abs(P_match/p - 1) < tol]
             if near:
                 match = min(near, key=lambda p: abs(1/P_match - 1/p))
                 unmatched.remove(match)
-        rec = dict(step=k + 1, method=method, peak=peak, P=P, P_fit=new_known[-1][0] if detected else None,
+        rec = dict(step=k + 1, method=method, peak=peak, P=P, P_fit=new_known[-1][0] if added else None,
                    thr=thr, trend_before=stack.trend, trend_after=new_stack.trend, trend_moves=moves,
                    thr_sd=sim['thr_sd'][fap] if sim else None,
-                   detected=detected, matched=match,
-                   spurious=bool(detected and truth and match is None),
+                   detected=detected, added=added, matched=match,
+                   spurious=bool(added and truth and match is None),
                    n_fake_ge=int(np.sum(sim['maxima'] >= peak)) if sim else None,
                    jitter=float(np.sqrt(sim['jitter2'][0])) if sim else None,
                    jitter_prior=jitter_prior, jitter_pairs=stack.pair_jitter() if stack.has_astro else [],
@@ -136,7 +139,8 @@ def run_search(stack, executor=None, M=50, fap=1e-3, max_companions=4,
             save_step(save_dir, rec, per, sim, dict(pmin=pmin, pmax=pmax, fap=fap, label=label,
                                                     truth=list(truth), truth_label=truth_label))
         if verbose:
-            note = ((f" (refit P = {P_match:.1f} d)" if detected and P_match != P else '')
+            note = ((f" (refit P = {P_match:.1f} d)" if added and P_match != P else '')
+                    + (f' (not added: max_companions = {max_companions} reached)' if detected and not added else '')
                     + (f" (matches injected {match:g} d)" if match else
                        ' (SPURIOUS: no injected companion)' if rec['spurious'] else ''))
             print(f"  step {k + 1}: highest peak {peak:.1f} at {P:.1f} d vs "
@@ -146,14 +150,14 @@ def run_search(stack, executor=None, M=50, fap=1e-3, max_companions=4,
                   + f"  [{rec['time']:.0f} s]", flush=True)
         if out_dir and sim is not None:
             os.makedirs(out_dir, exist_ok=True)
-            models = [known] + ([new_known] if detected else [])
+            models = [known] + ([new_known] if added else [])
             title = step_title(label, k + 1, len(known), stack.trend,
                                'rv' if stack.has_rv and not stack.has_astro else 'astro')
             plots.plot_step_sim(stack, per, d, sim, known, pmin, pmax,
                                 f'{out_dir}/{label}_step{k + 1}.png', title,
                                 truth=truth_plot, truth_label=truth_label,
                                 residual_models=models)
-        if not detected:
+        if not added:
             break
         known, stack = new_known, new_stack
     return dict(known=known, steps=steps, periods=per, unmatched=unmatched, trend=stack.trend,
@@ -210,7 +214,7 @@ def save_step(save_dir, rec, periods, sim, meta):
                known_before=np.array(rec['known_before'], float).reshape(-1, 3),
                known_after=np.array(rec['known_after'] or [], float).reshape(-1, 3),
                decision=json.dumps({k: rec.get(k) for k in ('step', 'method', 'peak', 'P', 'thr', 'thr_sd',
-                                                            'detected', 'matched', 'spurious', 'n_fake_ge',
+                                                            'detected', 'added', 'matched', 'spurious', 'n_fake_ge',
                                                             'jitter', 'jitter_prior', 'jitter_pairs', 'time', 'trend_before', 'trend_after',
                                                             'trend_moves')}, default=float),
                meta=json.dumps(meta, default=float))
@@ -249,7 +253,7 @@ def summarize(res):
     """One-line summary: companions found, of which matching injected, spurious,
     missed."""
     st_ = res['steps']
-    found = [s for s in st_ if s['detected']]
+    found = [s for s in st_ if s.get('added', s['detected'])]
     return dict(n_found=len(found), n_matched=sum(s['matched'] is not None for s in found),
                 n_spurious=sum(s['spurious'] for s in found), missed=list(res['unmatched']))
 

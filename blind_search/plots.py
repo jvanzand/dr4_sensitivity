@@ -61,7 +61,7 @@ def redraw_step(stack, path, out):
     if sim is None:
         raise ValueError(f'{path}: no simulated threshold saved (method {dec["method"]!r})')
     known = a['known_before']
-    models = [known] + ([a['known_after']] if dec['detected'] else [])
+    models = [known] + ([a['known_after']] if a['known_after'] else [])   # none when not added
     tau = dec.get('trend_before') or 0
     stack = stack.with_trend(tau)            # the step's trend order (residuals of both models drawn at it)
     return plot_step_sim(stack, a['periods'], a['dbic'], sim, known, meta['pmin'], meta['pmax'], out,
