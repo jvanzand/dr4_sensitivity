@@ -42,7 +42,8 @@ STEPS = [
              'Error bar: how much that median changes when the 9 values are resampled at random '
              '(the \\emph{bootstrap}).',
              ('sub', 'The formal per-transit measurement error is approximated by the standard deviation '
-                     'of the bootstrapped medians, $\\sigma_k$.')],
+                     'of the bootstrapped medians, $\\sigma_k$, with a lower limit of '
+                     'median(\\texttt{ipd\\_error\\_al})$/\\sqrt{n}$.')],
          why='The median ignores one or two bad measurements. The error bar comes from how much the '
              '9 values disagree.',
          sketch='combine'),
@@ -64,8 +65,9 @@ STEPS = [
     dict(title='5. Set the bar',
          do=['Make 50 \\emph{noise-sampled datasets}: at the real transit times, the model so far '
              '(the star\'s motion and the planets already found, but no new planet) plus random noise.',
-             ('sub', 'The noise combines $\\sigma_k$ (step 2) and a jitter term $s$, which is fitted '
-                     'iteratively and is the same for all transits of the star.'),
+             ('sub', 'The noise has standard deviation $\\sqrt{\\sigma_k^2+s^2}$ ($\\sigma_k$ from step 2). '
+                     '$s$ is a jitter fitted iteratively to the real data (one value for all transits of the '
+                     'star) and held fixed while the datasets are made.'),
              'Run step 4 on each dataset and keep its highest score.',
              'The bar is the score that noise alone exceeds in only 1 search out of 1000.'],
          why='With hundreds of periods tried, noise alone gives some high scores. These datasets '
