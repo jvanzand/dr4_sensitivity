@@ -60,12 +60,13 @@ STEPS = [
              'period points to a planet there.',
          sketch='periodogram'),
     dict(title='5. Set the bar',
-         do=['Make 50 \\emph{noise-only copies} of the data: the model so far (no new planet) plus '
-             'random noise as large as the noise in the real data.',
-             'Run step 4 on each copy and keep its highest score.',
+         do=['Make 50 \\emph{noise-sampled datasets}: at the real transit times, the model so far '
+             '(the star\'s motion and the planets already found, but no new planet) plus random noise '
+             'of the size of the error bars and the jitter.',
+             'Run step 4 on each dataset and keep its highest score.',
              'The bar is the score that noise alone exceeds in only 1 search out of 1000.'],
-         why='With hundreds of periods tried, noise alone gives some high scores. The copies show '
-             'how high.',
+         why='With hundreds of periods tried, noise alone gives some high scores. These datasets '
+             'contain no new planet, so they show how high.',
          sketch='threshold'),
     dict(title='6. Decide',
          do=['Is the highest real score above the bar?',

@@ -38,7 +38,7 @@ scan, about 1.8 h apart; a planet barely moves in that time, so the difference o
 two measurements shows the noise without the planet. With this option every jitter
 fit also uses these pair differences.
 
-<img src="docs/search_flowchart.png" width="560" alt="Flowchart of the blind search">
+<img src="docs/pipeline_cartoon.png" width="620" alt="Cartoon of the pipeline, from Gaia DR4 data to the assessment of the planets found">
 
 ## What it can find
 
