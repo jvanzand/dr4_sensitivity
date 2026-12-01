@@ -65,8 +65,8 @@ STEPS = [
     dict(title='5. Set the bar',
          do=['Make 50 \\emph{noise-sampled datasets}: at the real transit times, the model so far '
              '(the star\'s motion and the planets already found, but no new planet) plus random noise.',
-             ('sub', 'The noise has standard deviation $\\sqrt{\\sigma_k^2+s^2}$ ($\\sigma_k$ from step 2). '
-                     '$s$ is a jitter fitted iteratively to the real data (one value for all transits of the '
+             ('sub', 'The noise has standard deviation $\\sqrt{\\sigma_k^2+s_\\mathrm{pair}^2}$ ($\\sigma_k$ from step 2). '
+                     '$s_\\mathrm{pair}$ is the scan-pair jitter, fitted iteratively to the real data (one value for all transits of the '
                      'star) and held fixed while the datasets are made.'),
              'Run step 4 on each dataset and keep its highest score.',
              'The bar is the score that noise alone exceeds in only 1 search out of 1000.'],
