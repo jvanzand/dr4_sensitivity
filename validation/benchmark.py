@@ -130,7 +130,8 @@ JITTER_PRIOR = {'none': None, 'pairs': 'pairs'}     # toml has no null
 
 def run_jitter_prior(stem):
     """The jitter prior a saved run used (its summary.json settings; None if
-    absent), so figures are redrawn with the same jitter fit."""
+    absent: runs before 2026-11-30 had no pair term), so figures are redrawn
+    with the same jitter fit."""
     p = os.path.join(RESULTS, stem, 'summary.json')
     s = json.load(open(p))['settings'] if os.path.exists(p) else {}
     return JITTER_PRIOR[s.get('jitter_prior', 'none')]
@@ -157,7 +158,7 @@ def run(system=None):
                                 max_companions=s['max_companions'], truth=periods, tol=s['match_tol'],
                                 label=stem, out_dir=out, save_dir=out, truth_label='injected period',
                                 e_max=s.get('e_max'), max_trend=s.get('max_trend', 0),
-                                jitter_prior=JITTER_PRIOR[s.get('jitter_prior', 'none')])
+                                jitter_prior=JITTER_PRIOR[s.get('jitter_prior', 'pairs')])
         found = found_orbits(res['stack'], res['known'])
         rows, spurious = match(found, truth, s['match_tol'])
         steps = [{k: v for k, v in st.items() if k not in ('dbic', 'maxima', 'known_before', 'known_after')}

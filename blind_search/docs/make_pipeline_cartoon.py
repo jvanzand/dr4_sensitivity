@@ -40,7 +40,9 @@ STEPS = [
          do=['Keep only the measurements that Gaia itself used.',
              'Combine the 9 measurements of a transit into one position: their median (middle value).',
              'Error bar: how much that median changes when the 9 values are resampled at random '
-             '(the \\emph{bootstrap}).'],
+             '(the \\emph{bootstrap}).',
+             ('sub', 'The formal per-transit measurement error is approximated by the standard deviation '
+                     'of the bootstrapped medians, $\\sigma_k$.')],
          why='The median ignores one or two bad measurements. The error bar comes from how much the '
              '9 values disagree.',
          sketch='combine'),
@@ -61,8 +63,9 @@ STEPS = [
          sketch='periodogram'),
     dict(title='5. Set the bar',
          do=['Make 50 \\emph{noise-sampled datasets}: at the real transit times, the model so far '
-             '(the star\'s motion and the planets already found, but no new planet) plus random noise '
-             'of the size of the error bars and the jitter.',
+             '(the star\'s motion and the planets already found, but no new planet) plus random noise.',
+             ('sub', 'The noise combines $\\sigma_k$ (step 2) and a jitter term $s$, which is fitted '
+                     'iteratively and is the same for all transits of the star.'),
              'Run step 4 on each dataset and keep its highest score.',
              'The bar is the score that noise alone exceeds in only 1 search out of 1000.'],
          why='With hundreds of periods tried, noise alone gives some high scores. These datasets '
@@ -96,11 +99,21 @@ def lines(text, width):
     return textwrap.wrap(text, width=width, break_long_words=False)
 
 
+IND = 0.24                  # indent of a bullet's continuation lines, inches
+
+
 def box_lines(step):
+    """(indent in inches, text) per line; an item ('sub', text) is a
+    sub-bullet of the item before it (LaTeX drops leading spaces, so the
+    indents are x offsets)."""
     out = []
     for it in step['do']:
-        ls = lines(it, WRAP_BOX)
-        out += [('$\\bullet$ ' if i == 0 else '\\quad ') + l for i, l in enumerate(ls)]
+        if isinstance(it, tuple):
+            ls = lines(it[1], WRAP_BOX - 6)
+            out += [(IND, '-- ' + l) if i == 0 else (2*IND, l) for i, l in enumerate(ls)]
+        else:
+            ls = lines(it, WRAP_BOX)
+            out += [(0.0, '$\\bullet$ ' + l) if i == 0 else (IND, l) for i, l in enumerate(ls)]
     return out
 
 
@@ -249,8 +262,8 @@ def main(test=False):
         y = ytop - 0.42
         ax.text(X_BOX + 0.25, y, f"\\textbf{{{s['title']}}}", fontsize=FS + 2, va='center')
         y -= 0.5
-        for l in box_lines(s):
-            ax.text(X_BOX + 0.3, y, l, fontsize=FS, va='center')
+        for ind, l in box_lines(s):
+            ax.text(X_BOX + 0.3 + ind, y, l, fontsize=FS, va='center')
             y -= LINE
         # sketch (left of the panel) and reason (right of the panel)
         sk = fig.add_axes([(X_PAN + 0.25)/W, (ytop - h/2 - SK_H/2)/H, SK_W/W, SK_H/H])

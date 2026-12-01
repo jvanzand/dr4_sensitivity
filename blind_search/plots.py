@@ -167,7 +167,8 @@ def plot_step_sim(stack, periods, dbic, sim, planets, pmin, pmax, out, title, tr
     _residual_panels(fig, gs[1, 1], stack, residual_models)
     figtools.legend_clear(ax2, fontsize=10.5, frameon=False)   # after all panels exist
     sub = (f'Noise-sampled datasets: at every real transit, the predicted value of the fitted {len(planets)}-companion model plus Gaussian '
-           f'noise of standard deviation $\\sqrt{{\\sigma_i^2+s^2}}$ (formal error $\\sigma_i$, fitted jitter $s$ = {jit:.3f} {unit}); each is refit '
+           f'noise of standard deviation $\\sqrt{{\\sigma_i^2+s^2}}$ (formal error $\\sigma_i$, fitted jitter $s$ = {jit:.3f} {unit}'
+           f'{", fitted with the scan-pair term" if getattr(stack, "jitter_prior", None) == "pairs" else ", no scan-pair term"}); each is refit '
            f'and searched like the real data; only its highest peak is kept (grey dots).')
     fig.text(0.5, 0.012, sub, ha='center', fontsize=12.5)
     figtools.check_legends(fig)          # no legend may cover data

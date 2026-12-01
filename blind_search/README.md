@@ -31,8 +31,8 @@ warrant it, then a change-of-acceleration term if they warrant that too. Each ne
 planet may replace these terms, so a slow signal first fitted as a trend can come back
 as a planet, and a term the data no longer need is dropped.
 
-**Jitter from scan pairs (optional, `jitter_prior='pairs'`; off by default, under
-test).** The fit allows extra noise beyond the formal errors (the *jitter*). An
+**Jitter from scan pairs (on by default, `jitter_prior='pairs'`; `None` turns it
+off).** The fit allows extra noise beyond the formal errors (the *jitter*). An
 unmodelled planet can be absorbed as jitter and hide. Gaia sees a star twice per
 scan, about 1.8 h apart; a planet barely moves in that time, so the difference of the
 two measurements shows the noise without the planet. With this option every jitter

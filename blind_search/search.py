@@ -20,9 +20,13 @@ every trend order up to the current one and the lowest-BIC combination kept
 warranted is dropped). The simulated threshold uses the
 same statistic.
 
-Jitter (`jitter_prior`): None = each channel's jitter fitted to the data
-alone; 'pairs' = the scan-pair term is added to every jitter fit (model.py;
-2026-11-30, off by default until tested).
+Jitter (`jitter_prior`, default 'pairs' since 2026-11-30, Judah): 'pairs' =
+the scan-pair term is added to every jitter fit (model.py); None = each
+channel's jitter fitted to the data alone (the behaviour before 2026-11-30).
+`run_search` prints the setting at the start, every step records it, and the
+step figure states it. Callers that build their own threshold without
+run_search (injection/injection_map.py, validation/reliability_tests.py) keep
+the Stack default None until they are rerun with the pair term.
 
 Test mode:  python -I blind_search/search.py --test
 """
@@ -44,7 +48,7 @@ def run_search(stack, executor=None, M=50, fap=1e-3, max_companions=4,
                seed=0, keep=20, noise='fitted', truth=(), label='',
                out_dir=None, pmin=20.0, tol=0.03,
                truth_label='injected / published period', verbose=True,
-               method='sim', save_dir=None, e_max=None, max_trend=0, jitter_prior=None):
+               method='sim', save_dir=None, e_max=None, max_trend=0, jitter_prior='pairs'):
     """Run the search on `stack`. Returns dict(known, steps, periods, trend,
     trend_log, stack): `steps`
     is one dict per search step with the peak, its period, the threshold,
@@ -63,12 +67,15 @@ def run_search(stack, executor=None, M=50, fap=1e-3, max_companions=4,
     the injection map and reliability tests; 2 = up to curvature / jerk); the
     returned `stack` is at the final trend order (its coefficients follow
     `stack.baseline_names`), `trend_log` lists every trend test.
-    `jitter_prior` = None or 'pairs' (`model.Stack.with_jitter_prior`); each
+    `jitter_prior` = 'pairs' (default) or None (`model.Stack.with_jitter_prior`); each
     step records the fitted jitter (`jitter`, with the pair term if on) and the
     pair-only estimate (`jitter_pairs`: s and its interval per astrometric
     channel, `model.Stack.pair_jitter`)."""
     import plots
     stack = stack.with_jitter_prior(jitter_prior)
+    if verbose:
+        print(f"  jitter: {'scan-pair term ON' if jitter_prior == 'pairs' else 'scan-pair term OFF'} "
+              f"(jitter_prior={jitter_prior!r}; default 'pairs')", flush=True)
     if e_max is not None:
         fit.set_e_max(e_max)
     pmax = 2*stack.span
@@ -259,6 +266,7 @@ if __name__ == '__main__':
         r = run_search(s, M=10, max_companions=2, truth=[300.0], keep=0)
         sm = summarize(r)
         assert sm['n_found'] >= 1 and sm['n_matched'] == 1 and sm['n_spurious'] == 0, sm
-        r2 = run_search(s, M=10, max_companions=2, truth=[300.0], keep=0, jitter_prior='pairs')
-        assert summarize(r2)['n_matched'] == 1 and r2['steps'][0]['jitter_pairs'][0]['Q'] == 30, summarize(r2)
-        print('search.py test passed:', sm, '| with pairs:', summarize(r2))
+        r2 = run_search(s, M=10, max_companions=2, truth=[300.0], keep=0, jitter_prior=None)
+        assert summarize(r2)['n_matched'] == 1 and r['steps'][0]['jitter_pairs'][0]['Q'] == 30, summarize(r2)
+        assert r['steps'][0]['jitter_prior'] == 'pairs' and r2['steps'][0]['jitter_prior'] is None
+        print('search.py test passed:', sm, '(pairs, default) | without pairs:', summarize(r2))
