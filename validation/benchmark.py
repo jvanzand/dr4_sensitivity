@@ -201,6 +201,23 @@ def trend_summary(s):
     return '; '.join(out + [f"final model: {FINAL[s.get('trend', 0)]}"])
 
 
+def trend_columns(st):
+    """Indices of the astrometric trend columns (acceleration, jerk) in
+    st.baseline_names."""
+    return [i for i, n in enumerate(st.baseline_names) if n.split(':')[1].startswith(('acc_', 'jerk_'))]
+
+
+def trend_values(st, coef):
+    """The fitted trend terms as text. The model column is c dt^2 (dt in yr
+    from the mean epoch), so the acceleration is 2c; the jerk column is c dt^3,
+    so the jerk (rate of change of the acceleration) is 6c."""
+    v = {st.baseline_names[i].split(':')[1]: coef[i] for i in trend_columns(st)}
+    out = [f"acceleration (RA*, Dec) = ({2*v['acc_ra']:.3g}, {2*v['acc_dec']:.3g}) mas/yr$^2$"]
+    if 'jerk_ra' in v:
+        out.append(f"jerk = ({6*v['jerk_ra']:.3g}, {6*v['jerk_dec']:.3g}) mas/yr$^3$")
+    return ',\n'.join(out)
+
+
 def al_panels(fig, spec_l, spec_r, stack, s, legs):
     """Left: the along-scan positions (the data the search fits, one per
     transit) minus the fitted position, proper motion and parallax, with the
@@ -221,7 +238,12 @@ def al_panels(fig, spec_l, spec_r, stack, s, legs):
     ax = fig.add_subplot(spec_l)
     ax.errorbar(t_yr(st.t), st.y - X[:, :n5]@coef[:n5], err, fmt='o', color='C1', ms=5, lw=1,
                 label='along-scan data minus fitted position, proper motion, parallax')
-    ax.plot(t_yr(st.t), rest, 'x', color='k', ms=8, mew=1.5, label=f'fitted model: {what}')
+    ax.plot(t_yr(st.t), rest, 'x', color='k', ms=8, mew=1.5,
+            label=f'fitted model: {what}' + ('' if st.trend else ' (no trend terms)'))
+    if st.trend:                                             # the trend terms alone, with their fitted values
+        k = trend_columns(st)
+        ax.plot(t_yr(st.t), X[:, k]@coef[k], 's', color='C2', ms=6,
+                mfc='none', mew=1.5, label='its trend terms alone: ' + trend_values(st, coef))
     ax.axhline(0, color='0.5', lw=1)
     ax.set_xlabel('year')
     ax.set_ylabel('along-scan offset (mas)')
@@ -237,6 +259,29 @@ def al_panels(fig, spec_l, spec_r, stack, s, legs):
     ax.set_ylabel(r'residual ($\mu$as)')
     ax.set_title('Residuals to the final model', fontsize=17)
     legs.append((ax, dict(fontsize=13)))
+
+
+def real_truth(s):
+    """Stand-in truth for a search of real DR4 data (summary.json with a
+    'data' key, from the reference RV fit): rows in the format of `match`, and
+    companions in the truth-file format with the RV-based P and e and the
+    minimum star's a (sin i = 1, from K, P, e and the host mass); i, omega
+    and Omega are not known (NaN). Host mass and parallax: the system's
+    seed-1 benchmark truth file (`fixed`)."""
+    import injection
+    import synthetic_dr4 as sd
+    fx = json.load(open(os.path.join(BENCH, f"{s['system']}_seed1_truth.json")))['fixed']
+    rows, comps = [], []
+    for r in s['companions']:
+        msini = sd.true_mass_mj(r['P_ref'], r['e_ref'], r['K_ms'], np.pi/2, fx['mstar_msun'])
+        m_sun = msini*injection.GM_JUP/injection.GM_SUN
+        a_au = ((fx['mstar_msun'] + m_sun)*(r['P_ref']/365.25)**2)**(1/3)
+        a_min = a_au*fx['parallax_mas']*m_sun/(fx['mstar_msun'] + m_sun)
+        rows.append(dict(name=r['name'], role='target' if r['role'] == 'sample' else r['role'],
+                         P_true=r['P_ref'], e_true=r['e_ref'], a_star_true_mas=a_min, found=r['found']))
+        comps.append(dict(name=r['name'], rv_based=dict(P_d=r['P_ref'], e=r['e_ref'], omega_star_deg=np.nan),
+                          derived=dict(a_star_mas=a_min), random=dict(inc_deg=np.nan, Omega_deg=np.nan)))
+    return dict(rows=rows, companions=comps)
 
 
 def _angle_diff(a, b):
@@ -256,7 +301,13 @@ def summary_figure(stem):
     import figtools
     import synthetic_dr4 as sd
     s = json.load(open(os.path.join(RESULTS, stem, 'summary.json')))
-    stack, truth = load(stem)
+    real = 'data' in s                                   # a search of real DR4 data (no injected truth)
+    if real:
+        stack, truth = model.Stack([data.load_gaia_dr4(os.path.join(ROOT, s['data']))]), real_truth(s)
+        s = dict(s, companions=truth['rows'], label=s.get('label', next((x['label'] for x in config()['system']
+                                                          if x['name'] == s['system']), s['system'])))
+    else:
+        stack, truth = load(stem)
     stack = stack.with_jitter_prior(run_jitter_prior(stem))
     cfg = s['settings']
     pmin, pmax = cfg['pmin_d'], 2*stack.span
@@ -283,9 +334,12 @@ def summary_figure(stem):
                     label=(f"trend companion (not a target): P = {r['P_true']/365.25:.0f} yr,\n"
                            f"beyond the searched periods (not drawn)"))
             continue
-        ax.plot(r['P_true'], r['a_star_true_mas'], 's' if trend else 'o', ms=20, mfc='none', mec='k', mew=2.5,
-                label=('trend companion (reproduces the RV trend; not a target)' if trend else
-                       'known companion (injected; from the RV fit)' if r is targets[0] else None), zorder=4)
+        ax.plot(r['P_true'], r['a_star_true_mas'], 's' if trend else '^' if real else 'o', ms=20, mfc='none',
+                mec='k', mew=2.5, zorder=4,
+                label=('trend companion (reproduces the RV trend; not a target)' if trend else None
+                       if r is not targets[0] else
+                       'known companion (RV reference fit): minimum size (sin i = 1)' if real else
+                       'known companion (injected; from the RV fit)'))
         ax.annotate('trend companion' if trend else
                     f"{sd._pretty(r['name'])}\n{'recovered' if f else 'not recovered'}",
                     (r['P_true'], r['a_star_true_mas']), xytext=(16, 8), textcoords='offset points',
@@ -311,6 +365,7 @@ def summary_figure(stem):
     ax.set_ylabel("star's astrometric semi-major axis (mas)")
     ax.set_title(f"Known vs recovered: {n_found} of {len(targets)} known companions recovered, "
                  f"{len(s['spurious'])} spurious", fontsize=20)
+    ax.plot([], [], ' ', label=f"search's final model: {FINAL[s.get('trend', 0)]}")
     legs = [(ax, dict(fontsize=14, markerscale=0.6))]
 
     # right: sky orbits of matched companions
@@ -320,9 +375,10 @@ def summary_figure(stem):
         if not f:
             continue
         c = comps[r['name']]
-        tt = np.linspace(0, c['rv_based']['P_d'], 3000) + stack.t.min()
-        x, y = sd.companion_sky(tt, c)
-        ax2.plot(x, y, '--', color=f'C{k}', lw=2.5, label=f"{sd._pretty(r['name'])}: injected orbit")
+        if not real:
+            tt = np.linspace(0, c['rv_based']['P_d'], 3000) + stack.t.min()
+            x, y = sd.companion_sky(tt, c)
+            ax2.plot(x, y, '--', color=f'C{k}', lw=2.5, label=f"{sd._pretty(r['name'])}: injected orbit")
         A, B, F, G = orbit.ti_from_elements(f['a_star_mas'], np.radians(f['inc_deg']),
                                             np.radians(f['omega_deg']), np.radians(f['Omega_deg']))
         tf = np.linspace(0, f['P_d'], 3000) + stack.t.min()
@@ -349,16 +405,20 @@ def summary_figure(stem):
         tr = [c['rv_based']['P_d'], c['rv_based']['e'], c['derived']['a_star_mas'], c['random']['inc_deg'],
               c['rv_based']['omega_star_deg'] % 360, c['random']['Omega_deg'] % 360]
         trend = r.get('role') == 'trend'
-        cells.append(['trend companion*' if trend else sd._pretty(r['name']) + ' (injected)', f'{tr[0]:.2f}', f'{tr[1]:.3f}', f'{tr[2]:.3g}',
-                      f'{tr[3]:.1f}', f'{tr[4]:.1f}', f'{tr[5]:.1f}'])
+        cells.append(['trend companion*' if trend else sd._pretty(r['name'])
+                      + (' (RV fit)' if real else ' (injected)'), f'{tr[0]:.2f}', f'{tr[1]:.3f}',
+                      f'> {tr[2]:.3g}' if real else f'{tr[2]:.3g}', '-' if real else f'{tr[3]:.1f}',
+                      '-' if real else f'{tr[4]:.1f}', '-' if real else f'{tr[5]:.1f}'])
         colors.append(['w']*7)
         if f:
             w, Om = f['omega_deg'], f['Omega_deg']
-            if abs(_angle_diff(Om, tr[5])) > 90:          # the (omega, Omega) + 180 deg twin: same sky orbit
+            if not real and abs(_angle_diff(Om, tr[5])) > 90:          # the (omega, Omega) + 180 deg twin: same sky orbit
                 w, Om = (w + 180) % 360, (Om + 180) % 360
             cells.append(['   recovered', f"{f['P_d']:.2f} ({f['P_d']/tr[0] - 1:+.1%})", f"{f['e']:.3f}",
+                          f"{f['a_star_mas']:.3g}" if real else
                           f"{f['a_star_mas']:.3g} ({f['a_star_mas']/tr[2] - 1:+.1%})", f"{f['inc_deg']:.1f}",
-                          f'{w:.1f} ({_angle_diff(w, tr[4]):+.1f})', f'{Om:.1f} ({_angle_diff(Om, tr[5]):+.1f})'])
+                          f'{w:.1f}' if real else f'{w:.1f} ({_angle_diff(w, tr[4]):+.1f})',
+                          f'{Om:.1f}' if real else f'{Om:.1f} ({_angle_diff(Om, tr[5]):+.1f})'])
             colors.append(['#dbe9f6']*7)
         elif trend:
             colors[-1] = ['0.93']*7                         # its handling is in the title (trend terms)
@@ -375,6 +435,9 @@ def summary_figure(stem):
     tab.scale(1, 2.2)
     title = ('Orbit elements: injected vs recovered (differences in brackets; recovered angles shown on the '
              r'($\omega$, $\Omega$) or ($\omega$+180, $\Omega$+180) branch nearer the truth: same sky orbit)')
+    if real:
+        title = ("Orbit elements: RV reference fit vs recovered (difference in period in brackets). The RVs give "
+                 "P and e, and a minimum star's a (sin i = 1); they do not give i or $\Omega$")
     if any(r.get('role') == 'trend' for r in rows):
         title += ('\n*Trend companion: injected to reproduce the RV trend; not a search target. The search models '
                   'long-term motion with trend terms: ' + trend_summary(s))
@@ -383,7 +446,7 @@ def summary_figure(stem):
     for a_, kw in legs:
         figtools.legend_clear(a_, **kw)
     figtools.check_legends(fig)
-    fig.suptitle(f"{s['label']} ({stem}): blind search of synthetic DR4 astrometry, {s['n_transits']} transits; "
+    fig.suptitle(f"{s['label']} ({stem}): blind search of {'real (pre-release)' if real else 'synthetic'} DR4 astrometry, {s['n_transits']} transits; "
                  f"M = {cfg['M']}, FAP {cfg['fap']:g}, match within {cfg['match_tol']:.0%} in period; "
                  f"final model: {('no trend', 'acceleration', 'acceleration + jerk')[s.get('trend', 0)]}; "
                  f"code {s['code_version']}", fontsize=19, y=0.95)
