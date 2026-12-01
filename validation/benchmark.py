@@ -239,11 +239,7 @@ def al_panels(fig, spec_l, spec_r, stack, s, legs):
     ax.errorbar(t_yr(st.t), st.y - X[:, :n5]@coef[:n5], err, fmt='o', color='C1', ms=5, lw=1,
                 label='along-scan data minus fitted position, proper motion, parallax')
     ax.plot(t_yr(st.t), rest, 'x', color='k', ms=8, mew=1.5,
-            label=f'fitted model: {what}' + ('' if st.trend else ' (no trend terms)'))
-    if st.trend:                                             # the trend terms alone, with their fitted values
-        k = trend_columns(st)
-        ax.plot(t_yr(st.t), X[:, k]@coef[k], 's', color='C2', ms=6,
-                mfc='none', mew=1.5, label='its trend terms alone: ' + trend_values(st, coef))
+            label=f'fitted model: {what}' + (';\n' + trend_values(st, coef) if st.trend else ' (no trend terms)'))
     ax.axhline(0, color='0.5', lw=1)
     ax.set_xlabel('year')
     ax.set_ylabel('along-scan offset (mas)')
@@ -437,7 +433,7 @@ def summary_figure(stem):
              r'($\omega$, $\Omega$) or ($\omega$+180, $\Omega$+180) branch nearer the truth: same sky orbit)')
     if real:
         title = ("Orbit elements: RV reference fit vs recovered (difference in period in brackets). The RVs give "
-                 "P and e, and a minimum star's a (sin i = 1); they do not give i or $\Omega$")
+                 "P and e, and a minimum star's a (sin i = 1); they do not give i or $\\Omega$")
     if any(r.get('role') == 'trend' for r in rows):
         title += ('\n*Trend companion: injected to reproduce the RV trend; not a search target. The search models '
                   'long-term motion with trend terms: ' + trend_summary(s))
