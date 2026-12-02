@@ -67,3 +67,8 @@ data_conversion/RV_data_HD114762.csv
 
 # Slurm job logs (slurm/submit.sh)
 slurm/logs/
+
+# Local DR4 release files, Gaia-4 check scripts and their outputs (Judah, 2026-12-02)
+/DR4_data/
+/results/
+/scripts/

@@ -13,8 +13,10 @@ Companions:
 A detection that matches none is listed as unmatched ('spurious' in the summary).
 
 DR4 input: one archive-format epoch file per system, <DR4_DIR>/<source_id>.csv (the
-format of data_conversion/GaiaDR4_data_<X>.csv). The release format is not known
-yet (2026-12-01): adapt `epoch_file` / the loader once it is.
+format of data_conversion/GaiaDR4_data_<X>.csv). The release DataLink product
+(RETRIEVAL_TYPE=EPOCH_ASTROMETRY, DATA_STRUCTURE=DATAMODEL_GAIA) has the
+pre-release columns (2026-12-02); convert it with
+data_conversion/data_converter.gaia_data_converter(sid, outfile, infile=...).
 
 Outputs (<OUT>/<name>/, not in git): summary.json (read by validation/recovery_plot.py:
 companions with role, P_ref = published period, found), <name>.log; step arrays
