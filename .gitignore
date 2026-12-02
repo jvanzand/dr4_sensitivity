@@ -43,9 +43,9 @@ HANDOFF.md
 injection/results/
 validation/results/
 synthetic/results/
+synthetic/data/
 fits_rv/results_WithLitPlanets/
 sample/*_output.txt
-tmp_figures/
 
 # RV tables (values): kept locally, never pushed (Judah, 2026-12-01; stripped from history the same day).
 # Rebuild with rv_data/pull_dace.py and merge_rvs.py. rv_coverage.csv (counts only) and excluded_rvs.csv

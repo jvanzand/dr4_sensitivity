@@ -80,7 +80,7 @@ import orbit                   # noqa: E402
 
 BJD_MJD = 2400000.5
 J2016_MJD = 57388.5            # Gaia DR3 reference epoch J2016.0 (TCB)
-GAIA_CACHE = os.path.join(ROOT, 'data', 'gaia_dr3_astrometry.csv')
+GAIA_CACHE = os.path.join(HERE, 'data', 'gaia_dr3_astrometry.csv')   # local only (gitignored)
 OUT_DIR = os.path.join(HERE, 'benchmarks')           # benchmark inputs (local only since 2026-12-01)
 FIG_DIR = os.path.join(HERE, 'results', 'figures')   # not in git
 REJECT_FRAC = 0.10             # gaiamock: a random 10% of transits removed
@@ -92,7 +92,7 @@ N_CCD, N_CCD_ROW4 = 9, 8
 
 def host_astrometry(source_id):
     """Gaia DR3 position, parallax, proper motion and G of one source, cached
-    in data/gaia_dr3_astrometry.csv (fetched from the Gaia archive once)."""
+    in synthetic/data/gaia_dr3_astrometry.csv (fetched from the Gaia archive once)."""
     sid = int(source_id)
     if os.path.exists(GAIA_CACHE):
         c = pd.read_csv(GAIA_CACHE)

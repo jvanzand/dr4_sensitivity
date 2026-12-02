@@ -26,6 +26,25 @@ are written to the gitignored `results/` folders and can be redrawn from saved f
   `injection_map_efap.png`: the 2000-injection maps (simulated threshold with 50 and 100
   noise-sampled datasets; eFAP threshold, same injections).
 
+## Removed figure code (can be restored)
+
+**Presentation figure of one benchmark dataset** (`<stem>_presentation.png`, e.g. `TOI1736_seed1_presentation.png`;
+made 2026-11-16 for slides, written to `tmp_figures/`, deleted 2026-12-01). Code: `validation/presentation.py`
+(function `presentation_figure(stem, out_dir)`), removed 2026-12-01; restore it with
+`git show df11c4c~1:validation/presentation.py > synthetic/presentation.py` and change its imports (`benchmark`,
+`synthetic_dr4` are now in `synthetic/`, `rv_model` in `fits_rv/`). It reads saved products only (no fitting
+or searching): the benchmark dataset and truth (`synthetic/benchmarks/`), the saved reference RV fit, and the run's
+saved steps and `summary.json` (`synthetic/benchmark.py run`). One tall page (26 x 38 in, 200 dpi):
+- (a) the RVs and the reference RV fit that sets the injected planets;
+- (b) the blind search step by step: each step's Delta-BIC periodogram, the simulated threshold, the decision;
+- (c) each planet's orbit on the sky, injected vs recovered;
+- (d) the star's total motion over DR4 from all companions, injected vs the search's final model;
+- (e) known vs recovered: star's astrometric semi-major axis vs period;
+- (f) table of injected vs recovered elements;
+- (g, h) the along-scan data the search fits, its final model and the residuals.
+The detailed diagnostic figures (`synthetic_dr4.process_figure`, `benchmark.summary_figure`, the step figures)
+carry the same information in more detail.
+
 Removed code and figures are kept in the backup archives next to the repository
 (`gaia_dr4_sensitivity_blind_search_backup_2026-11-13.tar.gz`,
 `gaia_dr4_sensitivity_backup_2026-11-16.tar.gz`,
