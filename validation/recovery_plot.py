@@ -1,11 +1,13 @@
-"""Recovery plot of a set of blind-search runs: census forecast SNR versus period of every
+"""Recovery plot of a set of blind-search runs: median forecast SNR versus period of every
 known target companion, one marker per companion, shaded by the fraction of its synthetic
 datasets (seeds) in which the search recovered it (period within the match tolerance).
 
 Inputs: the summary.json files of one results folder (validation/benchmark.py runs of the
 frozen synthetic datasets, and searches of real DR4 data, whose summary.json has a 'data'
-key). Forecast SNR = alpha_min / sigma_FOV from sample/census_table.csv (`snr`: alpha_min
-from M sin i, sigma_FOV from gaiamock; one value per companion), matched by `pl_name`.
+key). Median forecast SNR = alpha / sigma_FOV at the median true mass over isotropic
+inclinations, (2/sqrt 3) M sin i (`census.median_snr`; true masses unchanged; Judah,
+2026-12-01), from the sample/census_table.csv row matched by `pl_name`; sigma_FOV from
+gaiamock. The same y axis serves synthetic and real DR4 data.
 Only targets are drawn (role 'target'; 'sample' in real-data runs): trend and context
 companions are not scored, and resonance-flagged companions (period ratio within 1% of
 a low-order ratio; sample/catalog.py) are omitted (Judah, 2026-12-01). Period: the injected period (synthetic) or the reference RV
@@ -25,15 +27,18 @@ import pandas as pd
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'blind_search'))
+sys.path.insert(0, os.path.join(ROOT, 'sample'))
+import census    # noqa: E402
 import figtools  # noqa: E402
 
-SNR_CUT = 1.5          # census "plausibly recoverable" cut (Lammers & Winn 2025), sample/census.py
+SNR_CUT = 1.5          # Lammers & Winn (2025) detection threshold (census cut, applied there to the M sin i SNR)
 
 
 def load(res_dir, limit=None):
     """One row per target companion per dataset; resonance-flagged companions
     (sample/catalog.py `resonance_member`) are omitted (Judah, 2026-12-01)."""
-    snr = pd.read_csv(os.path.join(ROOT, 'sample/census_table.csv')).set_index('pl_name')['snr']
+    tab = pd.read_csv(os.path.join(ROOT, 'sample/census_table.csv'))
+    snr = pd.Series(census.median_snr(tab).to_numpy(), index=tab.pl_name)
     cat = pd.read_csv(os.path.join(ROOT, 'sample/stage1_catalog.csv'), usecols=['pl_name', 'resonance_member'])
     resonant = set(cat.pl_name[cat.resonance_member])
     rows = []
@@ -54,7 +59,8 @@ def load(res_dir, limit=None):
 
 
 NICE = {'HD 39091 b': 'pi Men b', 'HD 114762 [CLS 1]': 'HD 114762 b'}
-LABEL_DY = {'HD 39091 b': 0.8, 'HD 168443 c': 1.25, 'HD 167677 b': 1.15}      # label y factors where two labels would collide
+LABEL_DY = {'HD 39091 b': 0.8, 'HD 168443 c': 1.25, 'HD 167677 b': 1.15, '70 Vir b': 0.85, 'HD 160691 b': 0.95, 'HD 147513 b': 0.8}      # label y factors where two labels would collide
+LABEL_LEFT = {'HD 168443 b'}   # labels drawn left of the marker
 
 
 def short(name):
@@ -103,12 +109,12 @@ def completeness(ax, comp, pmin):
             ax.errorbar(x, f, yerr=[el, eh], xerr=[x - edges[b], edges[b + 1] - x], fmt=mk, color=col,
                         ms=13, mec='k', lw=2.5, capsize=5, zorder=4,
                         label=f'all datasets in a half-dex SNR bin, {lab}\n(error bars: bin width; 68% Wilson interval)')
-    ax.axvline(SNR_CUT, color='k', ls='--', lw=2, label=f'census cut (SNR = {SNR_CUT:g})')
+    ax.axvline(SNR_CUT, color='k', ls='--', lw=2, label=f'SNR = {SNR_CUT:g} (Lammers & Winn 2025 threshold)')
     ax.set_xscale('log')
     ax.set_ylim(-0.05, 1.05)
-    ax.set_xlabel(r'census forecast SNR $=\alpha_\mathrm{min}/\sigma_\mathrm{FOV}$')
+    ax.set_xlabel(r'median forecast SNR $=\alpha/\sigma_\mathrm{FOV}$ at $M = (2/\sqrt{3})\,M\sin i$')
     ax.set_ylabel('fraction of synthetic datasets recovered')
-    ax.set_title(f'Completeness vs forecast SNR (targets with {pmin:g} d <= P <= 2 x DR4 span)', fontsize=17)
+    ax.set_title(f'Completeness vs median forecast SNR (targets with {pmin:g} d <= P <= 2 x DR4 span)', fontsize=17)
 
 
 def plot(t, out, spans, pmin=20.0):
@@ -127,7 +133,7 @@ def plot(t, out, spans, pmin=20.0):
     ax.axvspan(2*hi, 1e7, color='0.78', zorder=0, label=f'not searched (P > 2 x DR4 span)')
     ax.axvspan(lo, hi, color='C2', alpha=0.25, zorder=0, label=f'DR4 time span ({lo:.0f}-{hi:.0f} d)')
     ax.axhline(SNR_CUT, color='k', ls='--', lw=2,
-               label=f'census "plausibly recoverable" cut (SNR = {SNR_CUT:g}; Lammers & Winn 2025)')
+               label=f'SNR = {SNR_CUT:g} (Lammers & Winn 2025 threshold; the census cut uses the M sin i SNR)')
     edges = (np.arange(nmax + 2) - 0.5)/nmax                     # one colour per number of seeds recovered
     norm = BoundaryNorm(edges, 256)
     sc = ax.scatter(comp.P, comp.snr, c=comp.k/comp.n, cmap='viridis', norm=norm, s=260, edgecolors='k',
@@ -146,13 +152,15 @@ def plot(t, out, spans, pmin=20.0):
                     label='real pre-release DR4: not recovered')
     for name, c in comp.iterrows():                          # label the companions with SNR >= 1 (small sets only)
         if c.snr >= 1.0 and len(comp) <= MAX_LABELS:
-            ax.annotate(f"{short(name)} ({int(c.k)}/{int(c.n)})", (c.P*10**0.07, c.snr*LABEL_DY.get(name, 1.0)),
-                        fontsize=13, va='center', ha='left', zorder=5)
+            left = name in LABEL_LEFT
+            ax.annotate(f"{short(name)} ({int(c.k)}/{int(c.n)})",
+                        (c.P*10**(-0.07 if left else 0.07), c.snr*LABEL_DY.get(name, 1.0)),
+                        fontsize=13, va='center', ha='right' if left else 'left', zorder=5)
     ax.set_xscale('log')
     ax.set_yscale('log')
     ax.set_xlim(t.P.min()/2, max(t.P.max(), 2*hi)*4)
     ax.set_xlabel('period (d)')
-    ax.set_ylabel(r'census forecast SNR $=\alpha_\mathrm{min}/\sigma_\mathrm{FOV}$')
+    ax.set_ylabel(r'median forecast SNR $=\alpha/\sigma_\mathrm{FOV}$ at $M = (2/\sqrt{3})\,M\sin i$')
     ax.set_title(f"Blind DR4 astrometric search (scan-pair jitter prior): recovery of known companions\n"
                  f"{syn.dataset.nunique()} synthetic datasets ({syn.system.nunique()} systems x {nmax} seeds), "
                  f"{real.dataset.nunique()} real pre-release; recovered = period within 25%; "

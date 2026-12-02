@@ -83,6 +83,24 @@ P_MAX_YR = T_BASELINE_YR
 P_ACCURATE_YR = 4.0
 
 MJUP_MSUN = 9.545e-4
+## Median of 1/sin i for isotropic orbits (cos i uniform): 1/sin i rises monotonically with
+## cos i, so its median is its value at cos i = 0.5, i.e. 2/sqrt(3) (Judah, 2026-12-01)
+MEDIAN_INV_SINI = 2/np.sqrt(3)
+
+
+def median_snr(df):
+    """Median forecast SNR over isotropic inclinations: the SNR at the median true
+    mass, M_true = (2/sqrt 3) M sin i, for 'M sin i' companions; unchanged for
+    'true mass' ones. Exact, since the SNR rises monotonically with the mass. A
+    Kepler SMA (`sma_source` 'Kepler ...') is rescaled to the new total mass; a
+    published SMA is kept. Needs mass_mj, mass_type, st_mass, sma_au,
+    sma_source, dist_pc, sigma_fov_uas."""
+    f = np.where(df.mass_type == 'M sin i', MEDIAN_INV_SINI, 1.0)
+    m = df.mass_mj*MJUP_MSUN
+    sma = np.where(df.sma_source.astype(str).str.startswith('Kepler'),
+                   df.sma_au*((df.st_mass + f*m)/(df.st_mass + m))**(1/3), df.sma_au)
+    q = f*m/df.st_mass
+    return 1e6*q/(1 + q)*sma/df.dist_pc/df.sigma_fov_uas
 
 COMP_COLUMNS = ['pl_name', 'hostname', 'discoverymethod', 'sy_pnum', 'tran_flag',
                 'pl_controv_flag', 'ra', 'dec', 'st_mass', 'sy_dist', 'sy_plx',
@@ -699,6 +717,7 @@ def build_census():
     df['sigma_fov_uas'] = sigma_fov_gaiamock(df.G)
     df['snr'] = df.alpha_min_uas/df.sigma_fov_uas
     df['snr_lw'] = df.alpha_min_uas/sigma_fov_lw(df.G)
+    df['snr_med'] = median_snr(df)        # y axis of the recovery plots (Judah, 2026-12-01)
     ## Hosts absent from DR3 (mostly G < 3 giants) are assumed absent from DR4 too
     df['recoverable'] = ((df.snr >= SNR_THRESHOLD) & (df.period_d <= P_MAX_YR*365.25)
                          & (df.gaia_match != 'not in DR3'))
@@ -729,7 +748,7 @@ def build_census():
                 'dist_source', 'G', 'abs_G',
                 'G_source', 'gaia_match', 'source_id', 'ruwe', 'non_single_star', 'sy_gaiamag',
                 'sy_vmag', 'parallax', 'sy_plx', 'alpha_min_uas', 'sigma_fov_uas', 'snr',
-                'snr_lw', 'recoverable',
+                'snr_lw', 'snr_med', 'recoverable',
                 ## Added 2026-11-06: errors, how each was obtained, and precision flags
                 'period_err_filled_d', 'period_err_source', 'missing_errors',
                 'st_mass_err', 'st_mass_err_source', 'sma_err_au', 'sma_err_source',
