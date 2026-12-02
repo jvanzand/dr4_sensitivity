@@ -11,6 +11,7 @@ slurm/submit.sh census --smoke        # 2 tasks, HD 17155 (5 seeds), M = 10
 slurm/submit.sh census --systems GJ876,HD17155   # a test subset at full settings
 slurm/submit.sh census                # the census set: 185 recoverable hosts x 5 seeds (925 datasets)
 slurm/submit.sh census --no-figures   # the same, without figures (about half the time)
+slurm/submit.sh fitset --no-figures   # synthetic twin of the dr4 run: fit-set systems with a file in $DR4_DIR x 5 seeds
 slurm/submit.sh dr4 --smoke           # 2 tasks, Gaia-4 and HD 114762 pre-release epochs, M = 10
 slurm/submit.sh dr4                   # all fit-set systems with an epoch file in $DR4_DIR
 ```

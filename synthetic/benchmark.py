@@ -72,22 +72,22 @@ def use_set(name):
     synthetic/benchmarks/census/ (gitignored), results by default in
     synthetic/results/census/. The search settings are the same for both sets."""
     global SET, BENCH, RESULTS, REFERENCE
-    if name not in ('benchmarks', 'census'):
+    if name not in ('benchmarks', 'census', 'fitset'):
         raise ValueError(f'unknown set {name!r}')
     SET = name
-    if name == 'census':
+    if name in ('census', 'fitset'):      # census-orbit datasets, one folder for both sets
         import census_synthetic
         BENCH = census_synthetic.OUT_DIR
-        RESULTS = os.path.join(HERE, 'results', 'census')
+        RESULTS = os.path.join(HERE, 'results', name)
         REFERENCE = os.path.join(BENCH, 'reference.json')
 
 
 def config():
     """The systems of the current set (benchmarks.toml, or the census set) plus the
     [search] settings of configs/search.toml (moved there 2026-12-01)."""
-    if SET == 'census':
+    if SET in ('census', 'fitset'):
         import census_synthetic
-        return dict(system=census_synthetic.systems(), search=search_config())
+        return dict(system=census_synthetic.systems(which=SET), search=search_config())
     return dict(tomllib.load(open(CONFIG, 'rb')), search=search_config())
 
 
@@ -516,9 +516,9 @@ def generate(system=None, seed=None, task=0, ntasks=1):
         if os.path.exists(os.path.join(BENCH, f'{stem}_truth.json')):
             print(f'{stem}: exists (frozen), skipped')
             continue
-        if SET == 'census':
+        if SET in ('census', 'fitset'):
             import census_synthetic
-            census_synthetic.make_census_system(name, k)
+            census_synthetic.make_census_system(name, k, which=SET)
             continue
         synthetic_dr4.make_system(name, k)
         if seed is not None and k not in next(s['seeds'] for s in cfg['system'] if s['name'] == name):

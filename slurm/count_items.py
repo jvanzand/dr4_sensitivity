@@ -2,7 +2,7 @@
 slurm/submit.sh's automatic time request. Prints one integer.
 
 Usage (from the repository root):
-  python -I slurm/count_items.py synthetic|census [--system A,B]
+  python -I slurm/count_items.py synthetic|census|fitset [--system A,B]
   python -I slurm/count_items.py dr4 --dr4-dir DIR [--systems ID ID ...]
     dr4: fit-set systems that have an epoch file <DIR>/<source_id>.csv (the others are
     skipped by validation/dr4_search.py in a few milliseconds)
@@ -17,10 +17,10 @@ def main():
     args = sys.argv[1:]
     mode = args[0]
     opt = lambda k: args[args.index(k) + 1] if k in args else None   # noqa: E731
-    if mode in ('synthetic', 'census'):
+    if mode in ('synthetic', 'census', 'fitset'):
         sys.path.insert(0, os.path.join(ROOT, 'synthetic'))
         import benchmark
-        benchmark.use_set('census' if mode == 'census' else 'benchmarks')
+        benchmark.use_set(mode if mode != 'synthetic' else 'benchmarks')
         print(len(benchmark.datasets(benchmark.config(), opt('--system'))))
     elif mode == 'dr4':
         sys.path.insert(0, os.path.join(ROOT, 'validation'))

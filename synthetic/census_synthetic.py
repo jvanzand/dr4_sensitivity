@@ -29,7 +29,12 @@ Outputs: synthetic/benchmarks/census/<name>_seed<k>.csv, _noplanet.csv, _truth.j
 (gitignored, like the benchmarks); <name> = sample/system_names.csv display name, as in the
 real-DR4 runs. Existing datasets are never overwritten.
 
+Sets: 'census' (above) and 'fitset': the fit-set systems with a real DR4 epoch file in
+$DR4_DIR (2026-12-02: the 357 converted from jxuan's FlatHUB download), the synthetic twin
+of the real DR4 run. Same truths and datasets for hosts in both.
+
 Run:   python -I synthetic/benchmark.py --set census generate      (all datasets)
+       python -I synthetic/census_synthetic.py --set fitset --prefetch
        python -I synthetic/census_synthetic.py --prefetch          (host astrometry cache only)
        python -I synthetic/census_synthetic.py --system HD17155 --seed 1
 Test:  python -I synthetic/census_synthetic.py --test
@@ -65,11 +70,34 @@ def _census():
     return pd.read_csv(CENSUS, dtype={'source_id': str}, low_memory=False)
 
 
-def systems(seeds=SEEDS):
-    """The census set: one entry per host with a recoverable companion, in the
-    benchmarks.toml layout (name, label, seeds) plus source_id."""
+CATALOG = os.path.join(ROOT, 'sample', 'stage1_catalog.csv')
+
+
+def fitset_ids(dr4_dir=None):
+    """DR3 source_ids of the 'fitset' set: the fit-set systems (sample/stage1_catalog.csv)
+    that have a real DR4 epoch file <DR4_DIR>/<source_id>.csv, so the synthetic run covers
+    exactly the systems of the real DR4 run (Judah, 2026-12-02). DR4_DIR: argument, else
+    the environment (slurm/env.sh)."""
+    d = dr4_dir or os.environ.get('DR4_DIR')
+    if not d:
+        raise RuntimeError("set DR4_DIR (slurm/env.sh) for the 'fitset' set")
+    cat = pd.read_csv(CATALOG, dtype={'system_id': str}, usecols=['system_id', 'fit_set'])
+    ids = sorted(cat.loc[cat.fit_set, 'system_id'].unique())
+    return {s for s in ids if os.path.exists(os.path.join(d, f'{s}.csv'))}
+
+
+def systems(seeds=SEEDS, which='census'):
+    """The census set ('census': one entry per host with a recoverable companion) or the
+    'fitset' set (fitset_ids), in the benchmarks.toml layout (name, label, seeds) plus
+    source_id. Both draw their truths from the census orbits, so a host in both sets has
+    the same datasets (same name and seed), kept once in OUT_DIR."""
     c = _census()
-    hosts = c[c.recoverable == True].drop_duplicates('source_id')   # noqa: E712
+    if which == 'census':
+        hosts = c[c.recoverable == True].drop_duplicates('source_id')   # noqa: E712
+    elif which == 'fitset':
+        hosts = c[c.source_id.isin(fitset_ids())].drop_duplicates('source_id')
+    else:
+        raise ValueError(f'unknown set {which!r}')
     names = pd.read_csv(NAMES, dtype=str).set_index('system_id').display_name
     out = [dict(name=names[r.source_id], label=r.hostname, source_id=r.source_id, seeds=list(seeds))
            for r in hosts.itertuples()]
@@ -201,8 +229,8 @@ def draw_census_truth(rows, host, mstar, rng):
                            ref_epoch_mjd=sd.J2016_MJD))
 
 
-def make_census_system(name, seed, force=False):
-    sysd = next(s for s in systems() if s['name'] == name)
+def make_census_system(name, seed, force=False, which='census'):
+    sysd = next(s for s in systems(which=which) if s['name'] == name)
     stem = os.path.join(OUT_DIR, f'{name}_seed{seed}')
     if os.path.exists(f'{stem}_truth.json') and not force:
         raise FileExistsError(f'{stem}_truth.json exists: datasets are frozen (force=True to replace)')
@@ -210,13 +238,26 @@ def make_census_system(name, seed, force=False):
     rows = companions_of(sysd['source_id'])
     mstar = float(rows[0]['st_mass'])
     host = host_astrometry(sysd['source_id'])
+    ## A DR3 2-parameter solution (very bright stars, e.g. nu Oct A, G = 3.5) has no parallax
+    ## or proper motion: the parallax then comes from the census distance (as the census's
+    ## own S/N does) and the proper motion is 0 (the search fits it, so its value does not
+    ## matter). Recorded in the truth's 'host_filled' (2026-12-02).
+    host_filled = {}
+    if not np.isfinite(float(host['parallax'])):
+        host['parallax'] = 1000/float(rows[0]['dist_pc'])
+        host_filled['parallax'] = f"no DR3 parallax: 1000/census dist_pc ({rows[0]['dist_source']})"
+    for k in ('pmra', 'pmdec'):
+        if not np.isfinite(float(host[k])):
+            host[k] = 0.0
+            host_filled[k] = 'no DR3 proper motion: 0 (fitted by the search)'
     truth = draw_census_truth(rows, host, mstar, rng)
     ast = sd.make_astrometry(truth, rng)
     os.makedirs(OUT_DIR, exist_ok=True)
     sd.write_csv(f'{stem}.csv', ast['t'], ast['psi'], ast['fal'], ast['row'], ast['planets'], ast['sig'])
     sd.write_csv(f'{stem}_noplanet.csv', ast['t'], ast['psi'], ast['fal'], ast['row'], ast['noplanet'], ast['sig'])
     truth.update(system=name, label=sysd['label'], source_id=sysd['source_id'], seed=seed, noise=ast['noise'],
-                 truth_source='census orbits (synthetic/census_synthetic.py); no RV fit, no trend companion')
+                 truth_source='census orbits (synthetic/census_synthetic.py); no RV fit, no trend companion',
+                 host_filled=host_filled)
     json.dump(truth, open(f'{stem}_truth.json', 'w'), indent=1, default=float)
     print(f'wrote {stem}.csv, _noplanet.csv, _truth.json', flush=True)
     return truth
@@ -252,13 +293,14 @@ if __name__ == '__main__':
     ap.add_argument('--system')
     ap.add_argument('--seed', type=int, default=1)
     ap.add_argument('--prefetch', action='store_true')
+    ap.add_argument('--set', default='census', choices=['census', 'fitset'])
     ap.add_argument('--test', action='store_true')
     a = ap.parse_args()
     if a.test:
         selftest()
     elif a.prefetch:
-        print(f'fetched {prefetch_hosts([s["source_id"] for s in systems()])} hosts into {sd.GAIA_CACHE}')
+        print(f'fetched {prefetch_hosts([s["source_id"] for s in systems(which=a.set)])} hosts into {sd.GAIA_CACHE}')
     elif a.system:
-        make_census_system(a.system, a.seed)
+        make_census_system(a.system, a.seed, which=a.set)
     else:
         print(__doc__)

@@ -59,7 +59,7 @@ def main():
     ap.add_argument('--dr4-dir')
     ap.add_argument('--systems', nargs='*')
     ap.add_argument('--system')
-    ap.add_argument('--set', default='benchmarks', choices=['benchmarks', 'census'],
+    ap.add_argument('--set', default='benchmarks', choices=['benchmarks', 'census', 'fitset'],
                     help='synthetic dataset set (benchmark.py --set)')
     a = ap.parse_args()
     t = (collect_dr4(a.out, a.dr4_dir, a.systems) if a.mode == 'dr4'

@@ -7,7 +7,8 @@
 #                   synthetic/data/gaia_dr3_astrometry.csv), then search them
 # Variables: MODE, OUT (results folder), NTASKS (array size), EXTRA_ARGS (passed on,
 # e.g. "--M 10 --max-companions 1 --systems A B" for a smoke run), SET (synthetic only:
-# benchmarks or census, benchmark.py --set; submit.sh census sets MODE=synthetic SET=census).
+# benchmarks, census or fitset, benchmark.py --set; submit.sh census|fitset sets MODE=synthetic
+# and SET=census|fitset).
 # Each task skips what is already done, so a resubmitted array resumes.
 #SBATCH --job-name=dr4search
 #SBATCH --cpus-per-task=16

@@ -61,6 +61,19 @@ python -I synthetic/benchmark.py --set census run --system GJ876
 slurm/submit.sh census                                      # the whole set on Sirius
 ```
 
+## Fit-set set
+
+The synthetic twin of the real DR4 run (2026-12-02): every fit-set system with a real DR4
+epoch file in `$DR4_DIR` (357 from jxuan's FlatHUB download), 5 seeds, truths from the census
+orbits as in the census set. A host in both sets has the same datasets (same name and seed),
+kept once in `benchmarks/census/`. Real and synthetic recovery of the same systems then
+separate the search's own limits from effects of the real data.
+
+```bash
+python -I synthetic/census_synthetic.py --set fitset --prefetch   # host DR3 astrometry, once
+slurm/submit.sh fitset --no-figures                               # on Sirius; DR4_DIR from slurm/env.sh
+```
+
 | file | contents |
 |---|---|
 | `census_synthetic.py` | makes a census-set dataset (truth from the census orbits) |

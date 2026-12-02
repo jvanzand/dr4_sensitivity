@@ -98,7 +98,7 @@ def plot(t, out, pmin):
            ylabel='fraction recovered')
     bx.set_title(f'Completeness, {pmin:g} d <= P ({BIN_DEX:g}-dex bins; 68% Wilson; n above points)', fontsize=12)
     bx.legend(loc='upper left', fontsize=10, markerscale=0.6)
-    fig.suptitle(f'Census synthetic run: {t.dataset.nunique()} datasets, {t.name.nunique()} target companions; '
+    fig.suptitle(f'Synthetic run: {t.dataset.nunique()} datasets, {t.name.nunique()} target companions; '
                  'recovered = period within 25%', fontsize=14)
     fig.savefig(out, dpi=150, bbox_inches='tight')
 

@@ -2,20 +2,23 @@
 # Submit a blind-search run to Slurm: the array (slurm/search.sbatch) and, after it,
 # the collect job (slurm/collect.sbatch). Run from the repository root on the login node.
 #
-#   slurm/submit.sh dr4|synthetic|census [--smoke] [--systems A,B] [--no-figures] [--dry-run] [--out DIR]
+#   slurm/submit.sh dr4|synthetic|census|fitset [--smoke] [--systems A,B] [--no-figures] [--dry-run] [--out DIR]
 #
 #   dr4        all fit-set systems with an epoch file in $DR4_DIR, $NTASKS_DR4 tasks
 #   synthetic  all benchmark datasets of synthetic/benchmarks.toml, $NTASKS_SYNTHETIC tasks
 #   census     the census set: every census host with a recoverable companion, 5 seeds,
 #              truths from the census orbits (synthetic/census_synthetic.py; benchmark.py
 #              --set census), $NTASKS_CENSUS tasks
+#   fitset     the synthetic twin of the real DR4 run: every fit-set system with an epoch
+#              file in $DR4_DIR, 5 seeds, truths from the census orbits (benchmark.py --set
+#              fitset; datasets shared with the census set), $NTASKS_FITSET tasks
 #   --smoke    a small test first: 2 tasks, M = 10, max_companions = 1, short partition;
 #              dr4: Gaia-4 and HD 114762 from the pre-release files (copied into
 #              <OUT>/dr4_input/ under their source_ids); synthetic: TOI-1736 (5 seeds);
 #              census: HD 17155 (5 seeds)
-#   --systems A,B,...  synthetic/census only: just these systems (benchmark.py names),
+#   --systems A,B,...  synthetic/census/fitset only: just these systems (benchmark.py names),
 #              full search settings (a test subset); the array shrinks to one task per system
-#   --no-figures  synthetic/census only: no step or summary figures (about half the time per
+#   --no-figures  synthetic/census/fitset only: no step or summary figures (about half the time per
 #              dataset); draw them later with synthetic/benchmark.py redraw
 #   --dry-run  print the sbatch commands, submit nothing
 # Wall time: TIME=auto (env.sh default) requests 1.5 x (datasets per task) x SEC_PER_ITEM + 10 min,
@@ -28,7 +31,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 source slurm/env.sh
 
-MODE="${1:?usage: slurm/submit.sh dr4|synthetic|census [--smoke] [--dry-run] [--out DIR]}"; shift
+MODE="${1:?usage: slurm/submit.sh dr4|synthetic|census|fitset [--smoke] [--dry-run] [--out DIR]}"; shift
 SMOKE=0; DRY=0; OUT=""; SYSTEMS=""; NOFIG=0
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -41,7 +44,7 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
-case "$MODE" in dr4|synthetic|census) ;; *) echo "MODE must be dr4, synthetic or census" >&2; exit 2 ;; esac
+case "$MODE" in dr4|synthetic|census|fitset) ;; *) echo "MODE must be dr4, synthetic, census or fitset" >&2; exit 2 ;; esac
 
 TAG="$MODE$([ $SMOKE = 1 ] && echo _smoke)$([ -n "$SYSTEMS" ] && echo _subset)_$(date +%Y%m%d_%H%M)"
 OUT="${OUT:-$RESULTS_ROOT/$TAG}"
@@ -53,6 +56,7 @@ case "$MODE" in
   dr4) NTASKS="$NTASKS_DR4" ;;
   synthetic) NTASKS="$NTASKS_SYNTHETIC" ;;
   census) NTASKS="$NTASKS_CENSUS"; SET=census; JOBMODE=synthetic ;;
+  fitset) NTASKS="$NTASKS_FITSET"; SET=fitset; JOBMODE=synthetic ;;
 esac
 if [ -n "$SYSTEMS" ]; then
   [ "$MODE" = dr4 ] && { echo "--systems is for synthetic/census (dr4: use validation/dr4_search.py --systems)" >&2; exit 2; }
@@ -72,7 +76,7 @@ if [ $SMOKE = 1 ]; then
       cp data_conversion/GaiaDR4_data_Gaia4.csv "$DR4_DIR/1457486023639239296.csv"
       cp data_conversion/GaiaDR4_data_HD114762.csv "$DR4_DIR/3937211745905473024.csv"
     fi
-  elif [ "$MODE" = census ]; then
+  elif [ "$MODE" = census ] || [ "$MODE" = fitset ]; then
     EXTRA_ARGS="--M 10 --max-companions 1 --system HD17155"
     COLLECT_ARGS="--system HD17155"
   else
@@ -81,7 +85,7 @@ if [ $SMOKE = 1 ]; then
   fi
 fi
 if [ $NOFIG = 1 ]; then
-  [ "$MODE" = dr4 ] && { echo "--no-figures is for synthetic/census (dr4 draws no figures by default)" >&2; exit 2; }
+  [ "$MODE" = dr4 ] && { echo "--no-figures is for synthetic/census/fitset (dr4 draws no figures by default)" >&2; exit 2; }
   EXTRA_ARGS="${EXTRA_ARGS:+$EXTRA_ARGS }--no-figures"
 fi
 ## Wall time per task from the number of datasets (synthetic, census) or systems (dr4)
