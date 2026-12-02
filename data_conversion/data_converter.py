@@ -13,7 +13,11 @@ from astropy.time import Time
 SCAN_ANGLE_UNIT = 'deg'
 
 
-def gaia_data_converter(dr4_source_id, outfile='GaiaDR4_data.csv'):
+def gaia_data_converter(dr4_source_id, outfile='GaiaDR4_data.csv',
+                        infile='GAIA_DR4_PRERELEASE_EPOCH_ASTROMETRY_RAW.xml'):
+    ## infile: the pre-release VOTable (default) or a DR4 DataLink EPOCH_ASTROMETRY
+    ## file with DATA_STRUCTURE=DATAMODEL_GAIA (same columns; checked for Gaia-4,
+    ## 2026-12-02: identical values to the pre-release).
     #dr4_source_id = int(sys.argv[1])
     keep_cols = ['transit_id', 
                  'obs_time_tcb', 'scan_pos_angle', 'centroid_pos_al', 
@@ -22,7 +26,7 @@ def gaia_data_converter(dr4_source_id, outfile='GaiaDR4_data.csv'):
     array_cols = ['obs_time_tcb', 'scan_pos_angle', 'centroid_pos_al', 
                   'centroid_pos_error_al', 'ipd_error_al', 'used_by_agis_al']
     
-    raw_data = Table.read("GAIA_DR4_PRERELEASE_EPOCH_ASTROMETRY_RAW.xml").to_pandas()
+    raw_data = Table.read(infile).to_pandas()
     single_source_data = raw_data.query("source_id==@dr4_source_id")[keep_cols]
     
     ## Create an array of masks for each transit
