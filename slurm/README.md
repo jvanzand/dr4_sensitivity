@@ -10,6 +10,7 @@ slurm/submit.sh synthetic             # all benchmark datasets
 slurm/submit.sh census --smoke        # 2 tasks, HD 17155 (5 seeds), M = 10
 slurm/submit.sh census --systems GJ876,HD17155   # a test subset at full settings
 slurm/submit.sh census                # the census set: 185 recoverable hosts x 5 seeds (925 datasets)
+slurm/submit.sh census --no-figures   # the same, without figures (about half the time)
 slurm/submit.sh dr4 --smoke           # 2 tasks, Gaia-4 and HD 114762 pre-release epochs, M = 10
 slurm/submit.sh dr4                   # all fit-set systems with an epoch file in $DR4_DIR
 ```
@@ -30,6 +31,14 @@ datasets) followed by a collect job (`collect.sbatch` -> `collect.py`), which wr
 At most `MAXRUN` array tasks run at once (`env.sh`; default 8 x 16 CPUs = 128, half of Sirius),
 since Sirius has no per-user limits and its fair-share priority only orders the queue.
 `MAXRUN=0 slurm/submit.sh ...` lifts the cap for a short run on an idle cluster.
+
+Wall time (`TIME=auto`, the default): `submit.sh` counts the datasets or systems
+(`count_items.py`) and requests 1.5 x (items per task) x seconds per item + 10 min, rounded
+up to 5 min, at least 15 min. Seconds per item on 16 CPUs, from the census run of 2026-12-02
+(19 s per dataset with figures; 10 s mean search time): synthetic 20, or 11 with
+`--no-figures` (no step or summary figures; draw them later with `benchmark.py redraw`);
+dr4 12. `SEC_PER_ITEM=...` or a fixed `TIME=HH:MM:SS` overrides it. Fair-share charges the
+time used, not the time requested, but shorter requests start sooner (backfill).
 
 Synthetic runs need, besides the repository: the gaiamock scanning law (`gaiamock-download`),
 the reference RV fits (`validation/results/reference_fits/*_fit.pkl`) and

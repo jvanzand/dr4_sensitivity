@@ -13,12 +13,31 @@ from astropy.time import Time
 SCAN_ANGLE_UNIT = 'deg'
 
 
+def _missing(x):
+    ## Missing per-CCD values: masked (VOTable) or NaN (the FlatHUB Parquet files store
+    ## them as NaN; 21 CCD values of HD 114762, 2026-12-02)
+    m = np.ma.getmaskarray(x)
+    v = np.asarray(np.ma.getdata(x))
+    if np.issubdtype(v.dtype, np.floating):
+        m = m | np.isnan(v)
+    return m
+
+
 def gaia_data_converter(dr4_source_id, outfile='GaiaDR4_data.csv',
                         infile='GAIA_DR4_PRERELEASE_EPOCH_ASTROMETRY_RAW.xml'):
     ## infile: the pre-release VOTable (default) or a DR4 DataLink EPOCH_ASTROMETRY
     ## file with DATA_STRUCTURE=DATAMODEL_GAIA (same columns; checked for Gaia-4,
     ## 2026-12-02: identical values to the pre-release).
     #dr4_source_id = int(sys.argv[1])
+    raw_data = Table.read(infile).to_pandas()
+    return convert_epoch_table(raw_data, dr4_source_id, outfile)
+
+
+def convert_epoch_table(raw_data, dr4_source_id, outfile='GaiaDR4_data.csv'):
+    ## The conversion itself, on a table already in memory (pandas, one row per transit,
+    ## per-CCD columns holding arrays): e.g. rows read from the FlatHUB
+    ## EpochAstrometryGoldenSample Parquet files, which carry the same columns as the
+    ## DataLink DATAMODEL_GAIA product (checked for HD 114762, 2026-12-02).
     keep_cols = ['transit_id', 
                  'obs_time_tcb', 'scan_pos_angle', 'centroid_pos_al', 
                  'centroid_pos_error_al', 'ipd_error_al', 'used_by_agis_al', 
@@ -26,7 +45,6 @@ def gaia_data_converter(dr4_source_id, outfile='GaiaDR4_data.csv',
     array_cols = ['obs_time_tcb', 'scan_pos_angle', 'centroid_pos_al', 
                   'centroid_pos_error_al', 'ipd_error_al', 'used_by_agis_al']
     
-    raw_data = Table.read(infile).to_pandas()
     single_source_data = raw_data.query("source_id==@dr4_source_id")[keep_cols]
     
     ## Create an array of masks for each transit
@@ -37,7 +55,7 @@ def gaia_data_converter(dr4_source_id, outfile='GaiaDR4_data.csv',
     ssd["any_mask"] = ssd[array_cols].apply(
                        lambda row: np.any(
                           np.column_stack([
-                             np.ma.getmaskarray(row[col])
+                             _missing(row[col])
                              for col in array_cols]),
                              axis=1),
                           axis=1,)

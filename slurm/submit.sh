@@ -2,20 +2,25 @@
 # Submit a blind-search run to Slurm: the array (slurm/search.sbatch) and, after it,
 # the collect job (slurm/collect.sbatch). Run from the repository root on the login node.
 #
-#   slurm/submit.sh dr4|synthetic|census [--smoke] [--dry-run] [--out DIR]
+#   slurm/submit.sh dr4|synthetic|census [--smoke] [--systems A,B] [--no-figures] [--dry-run] [--out DIR]
 #
 #   dr4        all fit-set systems with an epoch file in $DR4_DIR, $NTASKS_DR4 tasks
 #   synthetic  all benchmark datasets of synthetic/benchmarks.toml, $NTASKS_SYNTHETIC tasks
 #   census     the census set: every census host with a recoverable companion, 5 seeds,
 #              truths from the census orbits (synthetic/census_synthetic.py; benchmark.py
-#              --set census), $NTASKS_CENSUS tasks, wall time $TIME_CENSUS
+#              --set census), $NTASKS_CENSUS tasks
 #   --smoke    a small test first: 2 tasks, M = 10, max_companions = 1, short partition;
 #              dr4: Gaia-4 and HD 114762 from the pre-release files (copied into
 #              <OUT>/dr4_input/ under their source_ids); synthetic: TOI-1736 (5 seeds);
 #              census: HD 17155 (5 seeds)
 #   --systems A,B,...  synthetic/census only: just these systems (benchmark.py names),
 #              full search settings (a test subset); the array shrinks to one task per system
+#   --no-figures  synthetic/census only: no step or summary figures (about half the time per
+#              dataset); draw them later with synthetic/benchmark.py redraw
 #   --dry-run  print the sbatch commands, submit nothing
+# Wall time: TIME=auto (env.sh default) requests 1.5 x (datasets per task) x SEC_PER_ITEM + 10 min,
+# rounded up to 5 min (at least 15 min); the count comes from slurm/count_items.py. Set
+# TIME=HH:MM:SS to request a fixed time instead.
 #   --out DIR  results folder (default $RESULTS_ROOT/<mode>[_smoke]_<date>)
 # At most $MAXRUN tasks run at once (slurm/env.sh; default 8 = half of Sirius); MAXRUN=0 slurm/submit.sh ... lifts the cap.
 # Settings (account, partitions, CPUs, memory, time, paths): slurm/env.sh.
@@ -24,12 +29,13 @@ cd "$(dirname "$0")/.."
 source slurm/env.sh
 
 MODE="${1:?usage: slurm/submit.sh dr4|synthetic|census [--smoke] [--dry-run] [--out DIR]}"; shift
-SMOKE=0; DRY=0; OUT=""; SYSTEMS=""
+SMOKE=0; DRY=0; OUT=""; SYSTEMS=""; NOFIG=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --smoke) SMOKE=1 ;;
     --systems) SYSTEMS="$2"; shift ;;
     --dry-run) DRY=1 ;;
+    --no-figures) NOFIG=1 ;;
     --out) OUT="$2"; shift ;;
     *) echo "unknown option $1" >&2; exit 2 ;;
   esac
@@ -46,7 +52,7 @@ SET=benchmarks; JOBMODE="$MODE"
 case "$MODE" in
   dr4) NTASKS="$NTASKS_DR4" ;;
   synthetic) NTASKS="$NTASKS_SYNTHETIC" ;;
-  census) NTASKS="$NTASKS_CENSUS"; WALL="$TIME_CENSUS"; SET=census; JOBMODE=synthetic ;;
+  census) NTASKS="$NTASKS_CENSUS"; SET=census; JOBMODE=synthetic ;;
 esac
 if [ -n "$SYSTEMS" ]; then
   [ "$MODE" = dr4 ] && { echo "--systems is for synthetic/census (dr4: use validation/dr4_search.py --systems)" >&2; exit 2; }
@@ -73,6 +79,31 @@ if [ $SMOKE = 1 ]; then
     EXTRA_ARGS="--M 10 --max-companions 1 --system TOI1736"
     COLLECT_ARGS="--system TOI1736"
   fi
+fi
+if [ $NOFIG = 1 ]; then
+  [ "$MODE" = dr4 ] && { echo "--no-figures is for synthetic/census (dr4 draws no figures by default)" >&2; exit 2; }
+  EXTRA_ARGS="${EXTRA_ARGS:+$EXTRA_ARGS }--no-figures"
+fi
+## Wall time per task from the number of datasets (synthetic, census) or systems (dr4)
+## that each task gets. Seconds per item, 16 CPUs (census run 2026-12-02: 7 s median and
+## 10 s mean search time per dataset, 19 s per dataset with figures and I/O): synthetic
+## with figures 20, without 11; dr4 12 (no figures; real data may take more steps).
+if [ "$WALL" = auto ]; then
+  if [ "$MODE" = dr4 ]; then
+    CARGS=(dr4 --dr4-dir "$DR4_DIR"); [ $SMOKE = 1 ] && CARGS+=(--systems 1457486023639239296 3937211745905473024)
+    SEC="${SEC_PER_ITEM:-12}"
+  else
+    CARGS=("$MODE"); SYS_ARG=$(echo "$EXTRA_ARGS" | sed -n 's/.*--system \([^ ]*\).*/\1/p')
+    [ -n "$SYS_ARG" ] && CARGS+=(--system "$SYS_ARG")
+    SEC="${SEC_PER_ITEM:-$([ $NOFIG = 1 ] && echo 11 || echo 20)}"
+  fi
+  if [ $SMOKE = 1 ] && [ "$MODE" = dr4 ] && [ $DRY = 1 ]; then NITEMS=2
+  else NITEMS=$( (set +u; activate_env >/dev/null 2>&1; python -I slurm/count_items.py "${CARGS[@]}") ); fi
+  PER=$(( (NITEMS + NTASKS - 1) / NTASKS ))
+  SECS=$(( (3*PER*SEC/2 + 600 + 299) / 300 * 300 )); [ $SECS -lt 900 ] && SECS=900
+  WALL=$(printf '%02d:%02d:00' $((SECS/3600)) $((SECS%3600/60)))
+  echo "time request: $NITEMS items / $NTASKS tasks = up to $PER per task x ${SEC} s -> $WALL (TIME=auto)"
+  [ "$NITEMS" -eq 0 ] && { echo "nothing to search (no datasets or epoch files found)" >&2; exit 2; }
 fi
 export DR4_DIR
 # The argument strings go through the environment (--export=ALL), not the --export list:

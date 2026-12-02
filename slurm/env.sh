@@ -20,12 +20,11 @@ export PARTITION_SMOKE="${PARTITION_SMOKE:-$PARTITION}"   # Sirius has no separa
 # with CPUS worker processes for the noise-sampled datasets).
 export CPUS="${CPUS:-16}"
 export MEM="${MEM:-8G}"
-export TIME="${TIME:-02:00:00}"
+export TIME="${TIME:-auto}"                   # auto: submit.sh scales it with the datasets per task; or HH:MM:SS
 export TIME_SMOKE="${TIME_SMOKE:-00:20:00}"
 export NTASKS_DR4="${NTASKS_DR4:-50}"                # 686 fit-set systems -> about 14 per task
 export NTASKS_SYNTHETIC="${NTASKS_SYNTHETIC:-20}"    # 100 benchmark datasets -> 5 per task
 export NTASKS_CENSUS="${NTASKS_CENSUS:-20}"          # 925 census datasets (185 hosts x 5 seeds) -> about 46 per task
-export TIME_CENSUS="${TIME_CENSUS:-01:00:00}"        # subset test 2026-12-02: ~20 s per dataset on 16 CPUs -> ~15-20 min per task
 # At most MAXRUN array tasks run at once (sbatch --array=...%MAXRUN), so a long run leaves room
 # for others: Sirius has no per-user limits (2026-12-02). Default 8 x 16 CPUs = 128, half of the
 # cluster (2 nodes x 128). MAXRUN=0 removes the cap (e.g. a short burst on an idle cluster).

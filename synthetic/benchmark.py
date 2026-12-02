@@ -29,7 +29,8 @@ Usage:  python -I synthetic/benchmark.py run [--system HD39091]
         datasets: I, I+N, ...; I defaults to SLURM_ARRAY_TASK_ID); run only: --resume
         (skip datasets with a summary.json), --cpus C (worker processes; default
         SLURM_CPUS_PER_TASK), --out DIR (results folder), --M, --max-companions
-        (override the search settings, for smoke tests).
+        (override the search settings, for smoke tests), --no-figures (no step or summary
+        figures, about half the time per dataset; draw them later with redraw).
         Dataset set (every mode): --set benchmarks (default; benchmarks.toml) or
         --set census (every census host with a recoverable companion, truths from the
         census orbits: census_synthetic.py; datasets in synthetic/benchmarks/census/).
@@ -144,6 +145,10 @@ def run_jitter_prior(stem):
     return JITTER_PRIOR[s.get('jitter_prior', 'none')]
 
 
+FIGURES = True     # False (run --no-figures): no step or summary figures; the saved products
+                   # (step*.npz, summary.json) are kept, so redraw can draw them later
+
+
 def pool(cpus=None):
     """Process pool for the noise-sampled datasets: `cpus` workers, else
     SLURM_CPUS_PER_TASK, else all CPUs but one (os.cpu_count() would
@@ -184,7 +189,8 @@ def _run_one(search, s, name, label, seed, stem, ex):
           f'{[round(p, 2) for p in periods]}', flush=True)
     res = search.run_search(stack, executor=ex, M=s['M'], fap=s['fap'], pmin=s['pmin_d'],
                             max_companions=s['max_companions'], truth=periods, tol=s['match_tol'],
-                            label=stem, out_dir=out, save_dir=out, truth_label='injected period',
+                            label=stem, out_dir=out if FIGURES else None, save_dir=out,
+                            truth_label='injected period',
                             e_max=s.get('e_max'), max_trend=s.get('max_trend', 0),
                             jitter_prior=JITTER_PRIOR[s.get('jitter_prior', 'pairs')])
     found = found_orbits(res['stack'], res['known'])
@@ -203,6 +209,8 @@ def _run_one(search, s, name, label, seed, stem, ex):
                  if f else 'not found'))
     for f in spurious:
         print(f"  SPURIOUS: P = {f['P_d']:.2f} d, a_star = {f['a_star_mas']:.3g} mas")
+    if not FIGURES:                        # --no-figures: products only; draw later with redraw
+        return
     try:                                   # a figure problem must not stop the searches
         print('wrote', summary_figure(stem))
     except Exception as e:
@@ -591,6 +599,8 @@ if __name__ == '__main__':
         use_set(opt('--set'))
     if opt('--out'):                                    # results folder (e.g. on cluster scratch)
         RESULTS = os.path.abspath(opt('--out'))
+    if '--no-figures' in args:
+        FIGURES = False
     over = {k: int(opt(f)) for k, f in (('M', '--M'), ('max_companions', '--max-companions')) if opt(f)}
     if '--test' in args:
         selftest()
