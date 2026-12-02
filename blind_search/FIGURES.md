@@ -16,10 +16,12 @@ are written to the gitignored `results/` folders and can be redrawn from saved f
 | `docs/make_pipeline_cartoon.py` | cartoon of the whole pipeline, DR4 download to assessment, 7 steps (needs TeX) | `docs/pipeline_cartoon.png` |
 | `docs/make_flowchart_simple.py` | the simple algorithm flowchart (output not in git since 2026-12-01) | `docs/search_flowchart.png` |
 | `docs/make_flowchart.py` | the detailed developer flowchart with the mathematics (needs TeX) | `docs/search_flowchart_detailed.png` |
+| `docs/make_census_flowchart.py` | cartoon of the sample cuts: NEA and literature catalogs -> census (2667) -> plausibly recoverable (189 companions, 185 hosts); checks its counts against `sample/census_table.csv` | `docs/census_flowchart.png` |
 
 ## Figure files in git
 
-- `docs/pipeline_cartoon.png` (cartoon, whole pipeline), `docs/search_flowchart_detailed.png` (developer).
+- `docs/pipeline_cartoon.png` (cartoon, whole pipeline), `docs/search_flowchart_detailed.png` (developer),
+  `docs/census_flowchart.png` (cartoon, sample cuts; added 2026-12-02).
 - Removed 2026-12-01 (Judah): `docs/gaia4_real_step1.png`, `gaia4_real_step2.png` (step figures on the real
   Gaia-4 data) and `docs/search_flowchart.png` (simple flowchart); regenerate them with the code above.
 - `../injection/figures/injection_map_M50.png`, `injection_map_M100.png`,
