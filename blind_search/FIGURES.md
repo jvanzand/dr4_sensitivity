@@ -16,7 +16,7 @@ are written to the gitignored `results/` folders and can be redrawn from saved f
 | `docs/make_pipeline_cartoon.py` | cartoon of the whole pipeline, DR4 download to assessment, 7 steps (needs TeX) | `docs/pipeline_cartoon.png` |
 | `docs/make_flowchart_simple.py` | the simple algorithm flowchart (output not in git since 2026-12-01) | `docs/search_flowchart.png` |
 | `docs/make_flowchart.py` | the detailed developer flowchart with the mathematics (needs TeX) | `docs/search_flowchart_detailed.png` |
-| `docs/make_census_flowchart.py` | cartoon of the sample cuts: NEA and literature catalogs -> census (2667) -> plausibly recoverable (189 companions, 185 hosts); checks its counts against `sample/census_table.csv` | `docs/census_flowchart.png` |
+| `docs/make_census_flowchart.py` | cartoon of the sample cuts: NEA and literature catalogs -> census (2667) -> stage 1 (1989 systems) -> fit set (686 systems), the sample of both the real DR4 search and the synthetic run, with a side column for the S/N and period cuts that define "plausibly recoverable" (189 -> 181 companions); checks its counts against `sample/census_table.csv` and `sample/stage1_catalog.csv` | `docs/census_flowchart.png` |
 
 ## Figure files in git
 

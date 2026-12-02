@@ -1,11 +1,14 @@
 """Draw the cartoon flowchart of the sample cuts, from the source catalogs (NASA Exoplanet
-Archive, 41 literature sources) to the census (2667 companions) and the plausibly
-recoverable subsample (189 companions, 185 hosts) searched in the synthetic census run
-(blind_search/docs/census_flowchart.png).
+Archive, 41 literature sources) to the census (2667 companions), stage 1 (1989 systems) and
+stage 2, the fit set (686 systems; sample/catalog.py), the one sample of both the real DR4
+search and the synthetic run. A side column gives the S/N and period cuts that define
+"plausibly recoverable" and how many such companions each stage keeps (189 -> 181); it labels
+the sample and is not a cut (blind_search/docs/census_flowchart.png).
 
 The counts are those of the census build of 2026-10-30 (sample/CENSUS.md, "Cut flow";
 sample/lit_search/README.md). The census and recoverable counts, and the NEA input, are
-checked against sample/census_table.csv and sample/raw/nea_pscomppars_rv.csv, so the
+checked against sample/census_table.csv, sample/stage1_catalog.csv and
+sample/raw/nea_pscomppars_rv.csv, so the
 script stops if the census is rebuilt with different numbers; update COUNTS then.
 
 Usage: python -I blind_search/docs/make_census_flowchart.py [--test]
@@ -43,6 +46,7 @@ COUNTS = dict(
           ('Stellar mass and distance known', '', 2667, 2136)],
     census=2667, census_hosts=2136, census_nea=2373, census_lit=294, census_bd=338,
     rec=189, rec_hosts=185, rec_nea=95, rec_lit=94, rec_bd=105,
+    st1=2503, st1_sys=1989, fit=888, fit_sys=686, fit_res=22, rec_in_st1=181, rec_hosts_in_st1=177, rec_in_fit=181, rec_hosts_in_fit=177,
 )
 
 
@@ -56,6 +60,14 @@ def check():
                census_hosts=t.hostname.nunique(), census_nea=int((t.catalog == 'NEA').sum()),
                census_bd=int(((t.mass_mj >= 13) & (t.mass_mj <= 80)).sum()), rec=len(r),
                rec_hosts=r.hostname.nunique(), rec_nea=int((r.catalog == 'NEA').sum()))
+    cat = pd.read_csv(os.path.join(ROOT, 'sample', 'stage1_catalog.csv'), dtype={'system_id': str},
+                      usecols=['pl_name', 'system_id', 'fit_set', 'resonance_member'])
+    fit = cat[cat.fit_set]
+    got.update(st1=len(cat), st1_sys=cat.system_id.nunique(), fit=len(fit), fit_sys=fit.system_id.nunique(),
+               fit_res=int(fit.resonance_member.sum()), rec_in_fit=int(r.pl_name.isin(fit.pl_name).sum()),
+               rec_hosts_in_fit=r[r.pl_name.isin(fit.pl_name)].hostname.nunique(),
+               rec_in_st1=int(r.pl_name.isin(cat.pl_name).sum()),
+               rec_hosts_in_st1=r[r.pl_name.isin(cat.pl_name)].hostname.nunique())
     bad = {k: (c[k], v) for k, v in got.items() if c[k] != v}
     if bad:
         sys.exit(f'census changed (expected, found): {bad}; update COUNTS')
@@ -84,7 +96,7 @@ def draw(out):
     ax = fig.add_axes([0, 0, 1, 1])
     ax.set_xlim(0, W); ax.set_ylim(0, H); ax.axis('off')
     fig.patch.set_facecolor('white')
-    cx = 6.2                                   # centre line of the funnel
+    cx = 5.6                                   # centre line of the funnel
 
     ax.text(W/2, 20.45, 'From RV catalogs to the Gaia DR4 target sample', ha='center',
             fontsize=24, fontweight='bold')
@@ -138,89 +150,95 @@ def draw(out):
     arrow(ax, cx, 13.9, cx, y_pool + 0.95)
     ax.text(cx - 3.0, 13.6, f'{c["nea"]:,} + {c["lit_new"]:,}', fontsize=12.5, ha='center', color='#444')
 
-    ## Funnel of cuts: boxes narrow as companions are removed (cartoon, not to scale)
-    rows = [('Merged pool', '', c['pool'], c['pool_hosts'])] + c['cuts']
-    hbox, gap = 0.95, 0.42
-    w0 = 8.4
-    prev = None
-    y = y_pool
-    for i, (lab, sub, n, nh) in enumerate(rows):
-        w = w0 - 0.45*i
-        last = i == len(rows) - 1
-        box(ax, cx - w/2, y, w, hbox, '#c9dcf3' if last else BLUE, lw=3 if last else 2)
-        ax.text(cx - w/2 + 0.3, y + hbox/2 + (0.14 if sub else 0), lab, fontsize=14, va='center',
-                fontweight='bold')
-        if sub:
-            ax.text(cx - w/2 + 0.3, y + hbox/2 - 0.24, sub, fontsize=9.8, va='center', color='#444')
-        ax.text(cx + w/2 - 0.3, y + hbox/2 + 0.12, f'{n:,}', fontsize=19, fontweight='bold', ha='right',
+    ## One chain of cuts, census -> stage 1 -> stage 2 (the fit set); boxes narrow as
+    ## companions are removed (cartoon, not to scale). Each row: title, sub-lines, count.
+    rows = ([dict(lab='Merged pool', sub=[], n=c['pool'], nh=c['pool_hosts'])]
+            + [dict(lab=lab, sub=[sub] if sub else [], n=n, nh=nh) for lab, sub, n, nh in c['cuts']]
+            + [dict(lab='Stage 1: snapshot catalog',
+                    sub=['a companion with orbit and mass at ≥ 3σ (a missing error passes),',
+                         'with all its census companions; S/N plays no part'],
+                    n=c['st1'], nh=c['st1_sys']),
+               dict(lab='Stage 2: the fit set',
+                    sub=['some companion with forecast S/N ≥ 0.1 (far below the 1.5 threshold);',
+                         f'resonances flagged, not dropped ({c["fit_res"]} companions)'],
+                    n=c['fit'], nh=c['fit_sys'])])
+    rows[4]['sub'] = [f'= the census: {c["census_nea"]:,} archive + {c["census_lit"]} literature; '
+                      f'{c["census_bd"]} brown dwarfs']
+    rows[4]['lab'] = 'Stellar mass and distance known'
+    gap, w0, dw = 0.42, 8.6, 0.3
+    prev, y = None, y_pool
+    ymid = {}
+    for i, r in enumerate(rows):
+        hbox = 0.95 + 0.3*max(len(r['sub']) - 1, 0)
+        if i == 0:
+            y = y_pool + 0.95 - hbox
+        w = w0 - dw*i
+        key = {4: 'census', 5: 'st1', 6: 'fit'}.get(i)
+        strong = key in ('census', 'fit')
+        box(ax, cx - w/2, y, w, hbox, '#c9dcf3' if strong else BLUE, lw=3 if strong else 2)
+        top = y + hbox - (0.33 if r['sub'] else hbox/2)
+        ax.text(cx - w/2 + 0.3, top, r['lab'], fontsize=14, va='center', fontweight='bold')
+        for k, t in enumerate(r['sub']):
+            ax.text(cx - w/2 + 0.3, top - 0.36 - 0.29*k, t, fontsize=9.8, va='center', color='#444')
+        ax.text(cx + w/2 - 0.3, y + hbox - 0.36, f'{r["n"]:,}', fontsize=19, fontweight='bold', ha='right',
                 va='center', color=BLUE_E)
-        ax.text(cx + w/2 - 0.3, y + hbox/2 - 0.27, f'{nh:,} hosts', fontsize=10.5, ha='right',
-                va='center', color='#666')
+        ax.text(cx + w/2 - 0.3, y + hbox - 0.75, f'{r["nh"]:,} ' + ('systems' if i >= 5 else 'hosts'),
+                fontsize=10.5, ha='right', va='center', color='#666')
         if prev is not None:
-            removed(ax, cx + w0/2 + 0.25, y + hbox + gap/2, prev - n, '')
-        if not last:
+            removed(ax, cx + w0/2 + 0.2, y + hbox + gap/2, prev - r['n'], '')
+        if key:
+            ymid[key] = (y + hbox/2, cx + w/2)
+        if i < len(rows) - 1:
             arrow(ax, cx, y, cx, y - gap)
-        prev = n
-        y -= hbox + gap
-    y_census = y + hbox + gap
+        prev = r['n']
+        y_last = y
+        y -= gap + 0.95 + 0.3*max(len(rows[min(i + 1, len(rows) - 1)]['sub']) - 1, 0)
 
-    ## Census summary (side note)
-    box(ax, 11.1, y_census - 0.1, 3.4, 2.35, GREY, GREY_E, 1.5)
-    ax.text(12.8, y_census + 1.9, 'The census', fontsize=15, fontweight='bold', ha='center')
-    for k, s in enumerate([f'{c["census_nea"]:,} archive + {c["census_lit"]} literature',
-                           f'{c["census_bd"]} brown dwarfs (13–80 M$_\\mathrm{{J}}$)',
-                           'upper limits only: no cut',
-                           'on brightness or small signal']):
-        ax.text(11.3, y_census + 1.4 - 0.36*k, s, fontsize=11.5, va='center')
-    ax.annotate('', (11.1, y_census + 0.5), (cx + (w0 - 0.45*(len(rows) - 1))/2, y_census + 0.5),
-                arrowprops=dict(arrowstyle='-', lw=1.2, color=GREY_E, ls='--'))
+    ## Recoverable column: the S/N and period cuts that define "plausibly recoverable", and how
+    ## many such companions each stage keeps (a label on the sample, not a cut)
+    xr0, xr1 = 11.05, 14.55
+    xc = (xr0 + xr1)/2
+    yh = ymid['census'][0] + 1.05
+    box(ax, xr0, yh, xr1 - xr0, 2.25, YEL, '#8a5a00', 2.5)
+    ax.text(xc, yh + 1.93, 'Plausibly recoverable', fontsize=15, fontweight='bold', ha='center', va='center')
+    ax.text(xc, yh + 1.6, '(a label on the sample, not a cut)', fontsize=10.5, style='italic',
+            ha='center', va='center', color='#555')
+    for k, t in enumerate(['forecast S/N = $\\alpha_\\mathrm{min}/\\sigma_\\mathrm{FOV}$ ≥ 1.5',
+                           '   (Lammers & Winn 2025)', 'period ≤ 5.5 yr (DR4 span)', 'host star in Gaia DR3']):
+        ax.text(xr0 + 0.2, yh + 1.2 - 0.3*k, t if t.startswith(' ') else '• ' + t, fontsize=11.3, va='center')
+    pill = dict(census=(c['rec'], c['rec_hosts']), st1=(c['rec_in_st1'], c['rec_hosts_in_st1']),
+                fit=(c['rec_in_fit'], c['rec_hosts_in_fit']))
+    prev_y = yh
+    for key in ('census', 'st1', 'fit'):
+        ym, xe = ymid[key]
+        ax.annotate('', (xr0, ym), (xe, ym), arrowprops=dict(arrowstyle='-', lw=1.2, color='#b08a3a', ls=':'))
+        box(ax, xr0, ym - 0.38, xr1 - xr0, 0.76, YEL, '#8a5a00', 1.5)
+        n, nh = pill[key]
+        ax.text(xr0 + 0.25, ym, f'{n}', fontsize=19, fontweight='bold', color='#8a5a00', va='center')
+        ax.text(xr0 + 1.05, ym, f'recoverable ({nh} hosts)', fontsize=11.5, va='center')
+        arrow(ax, xc, prev_y, xc, ym + 0.38, color='#8a5a00')
+        prev_y = ym - 0.38
+    d = c['rec'] - c['rec_in_st1']
+    ax.text(xc + 0.15, (ymid['census'][0] + ymid['st1'][0])/2, f'−{d}: imprecise orbit or mass',
+            fontsize=10, color=RED, va='center')
 
-    ## Recoverable flag
-    y_rec = y_census - 3.05
-    arrow(ax, cx, y_census, cx, y_rec + 2.2)
-    wr = 8.4
-    box(ax, cx - wr/2, y_rec, wr, 2.2, YEL, BLUE_E, 3)
-    ax.text(cx - wr/2 + 0.3, y_rec + 1.85, 'Flag: plausibly recoverable by DR4', fontsize=15,
-            fontweight='bold', va='center')
-    for k, s in enumerate(['forecast S/N = $\\alpha_\\mathrm{min}/\\sigma_\\mathrm{FOV}$ ≥ 1.5 '
-                           '(Lammers & Winn 2025)',
-                           'period ≤ 5.5 yr (the DR4 time span)',
-                           'host star in Gaia DR3']):
-        ax.text(cx - wr/2 + 0.45, y_rec + 1.38 - 0.4*k, '• ' + s, fontsize=12.5, va='center')
-    ax.text(cx + wr/2 - 0.3, y_rec + 0.62, f'{c["rec"]}', fontsize=26, fontweight='bold', ha='right',
-            va='center', color='#8a5a00')
-    ax.text(cx + wr/2 - 0.3, y_rec + 0.2, f'{c["rec_hosts"]} hosts', fontsize=12, ha='right',
-            va='center', color='#666')
-    removed(ax, cx + w0/2 + 0.25, y_census - 0.42, c['census'] - c['rec'], 'not flagged (kept in the census)')
-
-    box(ax, 11.1, y_rec - 0.05, 3.4, 2.3, GREY, GREY_E, 1.5)
-    ax.text(12.8, y_rec + 1.85, 'The 189', fontsize=15, fontweight='bold', ha='center')
-    for k, s in enumerate([f'{c["rec_nea"]} archive + {c["rec_lit"]} literature',
-                           f'{c["rec_bd"]} brown dwarfs',
-                           'median distance 49 pc',
-                           '30 strong signals missed:',
-                           '   hosts brighter than G = 6']):
-        ax.text(11.3, y_rec + 1.42 - 0.33*k, s, fontsize=11.5, va='center')
-
-    ## Uses
-    y_use = y_rec - 2.0
-    arrow(ax, cx, y_rec, cx, y_use + 1.25)
-    for k, (title, line1, line2) in enumerate([
-            ('Synthetic census run', f'{c["rec_hosts"]} hosts × 5 seeds', '= 925 datasets, blind search'),
-            ('Real DR4 search', f'epoch astrometry for the', f'{c["rec_hosts"]} hosts (DataLink)')]):
-        x0 = cx - 4.2 + 4.4*k
-        box(ax, x0, y_use, 4.0, 1.25, BLUE)
-        ax.text(x0 + 2.0, y_use + 0.93, title, fontsize=13.5, fontweight='bold', ha='center', va='center')
-        ax.text(x0 + 2.0, y_use + 0.55, line1, fontsize=11.5, ha='center', va='center')
-        ax.text(x0 + 2.0, y_use + 0.25, line2, fontsize=11.5, ha='center', va='center')
-    ax.plot([cx - 2.2, cx + 2.2], [y_use + 1.45, y_use + 1.45], color='#222', lw=2.2)
-    for xx in (cx - 2.2, cx + 2.2):
-        arrow(ax, xx, y_use + 1.45, xx, y_use + 1.25)
-
-    ax.text(W/2, y_use - 0.55, 'Box widths narrow for illustration only (not to scale). '
-            'Code: blind_search/docs/make_census_flowchart.py', ha='center', fontsize=10.5,
-            color='#666', style='italic')
-    bottom = y_use - 0.9                      # crop the unused canvas below the last row
+    ## Uses: both searches run on the fit set
+    y_use = y_last - 0.6 - 1.35
+    split = y_last - 0.3
+    ax.plot([cx, cx], [y_last, split], color='#222', lw=2.2)
+    xa, xb, wu = 0.5, 7.75, 6.75
+    ax.plot([xa + wu/2, xb + wu/2], [split, split], color='#222', lw=2.2)
+    for x0, title, lines in [
+            (xa, 'Real DR4 search', [f'blind search of the {c["fit_sys"]} fit-set systems,',
+                                     'scored against the published orbits']),
+            (xb, 'Synthetic DR4 run (same systems)', [f'{c["fit_sys"]} systems × 5 seeds = {5*c["fit_sys"]:,} datasets;',
+                                                      'exact truth: separates search limits from data effects'])]:
+        arrow(ax, x0 + wu/2, split, x0 + wu/2, y_use + 1.35)
+        box(ax, x0, y_use, wu, 1.35, BLUE)
+        ax.text(x0 + wu/2, y_use + 1.0, title, fontsize=13.5, fontweight='bold', ha='center', va='center')
+        for k, t in enumerate(lines):
+            ax.text(x0 + wu/2, y_use + 0.6 - 0.3*k, t, fontsize=11, ha='center', va='center')
+    bottom = y_use - 0.3                      # crop the unused canvas below the last row
     ax.set_ylim(bottom, H)
     fig.set_size_inches(W, H - bottom)
     fig.savefig(out, dpi=130, facecolor='white')
