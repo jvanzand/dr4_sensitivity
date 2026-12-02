@@ -43,8 +43,9 @@ def collect_dr4(out, dr4_dir, systems):
     return pd.DataFrame(rows)
 
 
-def collect_synthetic(out, system):
+def collect_synthetic(out, system, dataset_set='benchmarks'):
     import benchmark
+    benchmark.use_set(dataset_set)
     benchmark.RESULTS = out
     rows = [dict(name=stem, status='done' if os.path.exists(os.path.join(out, stem, 'summary.json')) else 'not run')
             for _, _, _, stem in benchmark.datasets(benchmark.config(), system)]
@@ -58,8 +59,11 @@ def main():
     ap.add_argument('--dr4-dir')
     ap.add_argument('--systems', nargs='*')
     ap.add_argument('--system')
+    ap.add_argument('--set', default='benchmarks', choices=['benchmarks', 'census'],
+                    help='synthetic dataset set (benchmark.py --set)')
     a = ap.parse_args()
-    t = collect_dr4(a.out, a.dr4_dir, a.systems) if a.mode == 'dr4' else collect_synthetic(a.out, a.system)
+    t = (collect_dr4(a.out, a.dr4_dir, a.systems) if a.mode == 'dr4'
+         else collect_synthetic(a.out, a.system, a.set))
     counts = t.status.value_counts().to_dict()
     lines = [f'{a.mode} run in {a.out}: {len(t)} expected; ' + ', '.join(f'{k} {v}' for k, v in sorted(counts.items()))]
     for st in ('failed', 'not run', 'no DR4 file'):
@@ -75,7 +79,7 @@ def main():
             lines.append('wrote ' + rp.plot(r, os.path.join(a.out, 'recovery_forecast_snr.png'), rp.spans_of(r)))
         except Exception as e:                       # a figure problem must not hide the counts
             lines.append(f'recovery plot FAILED: {e!r}')
-    if a.mode == 'synthetic':
+    if a.mode == 'synthetic' and a.set == 'benchmarks':   # the census set has no stored reference
         import benchmark
         try:
             benchmark.compare(False)

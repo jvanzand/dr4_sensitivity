@@ -44,8 +44,26 @@ python -I synthetic/benchmark.py redraw      # redraw every figure from saved pr
 python -I synthetic/benchmark.py compare     # table against the stored reference results
 ```
 
+## Census set
+
+Every census host with a plausibly recoverable companion (185 hosts, 5 seeds each; 2026-12-02),
+for the full-sample sensitivity runs. Most of these hosts have no RV tables, so the truth is
+built from the census orbits (`sample/census_table.csv`: P, K, e, omega, Tp; unreported values
+filled and recorded in the truth file) rather than a reference RV fit, with every census
+companion of the host as a target and companions cut from the census as context. Epochs and
+noise are those of the benchmarks. No RV-trend companions. Datasets in `benchmarks/census/`
+(gitignored).
+
+```bash
+python -I synthetic/census_synthetic.py --prefetch          # host DR3 astrometry, once
+python -I synthetic/benchmark.py --set census generate      # all 925 datasets (~2 s each)
+python -I synthetic/benchmark.py --set census run --system GJ876
+slurm/submit.sh census                                      # the whole set on Sirius
+```
+
 | file | contents |
 |---|---|
+| `census_synthetic.py` | makes a census-set dataset (truth from the census orbits) |
 | `synthetic_dr4.py` | makes a benchmark dataset and its figure |
 | `benchmark.py`, `benchmarks.toml` | runs, redraws and compares the benchmarks |
 | `benchmarks/` | the frozen datasets (local only); `reference.json` (reference results) is in git |

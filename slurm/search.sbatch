@@ -6,7 +6,8 @@
 #                   task's share (needs the gaiamock scan law, the reference fits and
 #                   synthetic/data/gaia_dr3_astrometry.csv), then search them
 # Variables: MODE, OUT (results folder), NTASKS (array size), EXTRA_ARGS (passed on,
-# e.g. "--M 10 --max-companions 1 --systems A B" for a smoke run).
+# e.g. "--M 10 --max-companions 1 --systems A B" for a smoke run), SET (synthetic only:
+# benchmarks or census, benchmark.py --set; submit.sh census sets MODE=synthetic SET=census).
 # Each task skips what is already done, so a resubmitted array resumes.
 #SBATCH --job-name=dr4search
 #SBATCH --cpus-per-task=16
@@ -34,8 +35,9 @@ case "$MODE" in
         --task "$TASK" --ntasks "$NTASKS" --cpus "$NCPU" "${EXTRA[@]+"${EXTRA[@]}"}"
     ;;
   synthetic)
-    python -I synthetic/benchmark.py generate --task "$TASK" --ntasks "$NTASKS" "${EXTRA[@]+"${EXTRA[@]}"}"   # ignores --M etc.
-    python -I synthetic/benchmark.py run --task "$TASK" --ntasks "$NTASKS" --cpus "$NCPU" \
+    SETARG=(--set "${SET:-benchmarks}")
+    python -I synthetic/benchmark.py "${SETARG[@]}" generate --task "$TASK" --ntasks "$NTASKS" "${EXTRA[@]+"${EXTRA[@]}"}"   # ignores --M etc.
+    python -I synthetic/benchmark.py "${SETARG[@]}" run --task "$TASK" --ntasks "$NTASKS" --cpus "$NCPU" \
         --resume --out "$OUT" "${EXTRA[@]+"${EXTRA[@]}"}"
     ;;
   *) echo "unknown MODE '$MODE'" >&2; exit 2 ;;

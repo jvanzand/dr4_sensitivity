@@ -30,6 +30,9 @@ Usage:  python -I synthetic/benchmark.py run [--system HD39091]
         (skip datasets with a summary.json), --cpus C (worker processes; default
         SLURM_CPUS_PER_TASK), --out DIR (results folder), --M, --max-companions
         (override the search settings, for smoke tests).
+        Dataset set (every mode): --set benchmarks (default; benchmarks.toml) or
+        --set census (every census host with a recoverable companion, truths from the
+        census orbits: census_synthetic.py; datasets in synthetic/benchmarks/census/).
 Test mode:  python -I synthetic/benchmark.py --test   (the toml parses, every
             listed dataset exists, a saved step reloads; no search)
 """
@@ -59,19 +62,41 @@ CONFIG = os.path.join(HERE, 'benchmarks.toml')
 BENCH = os.path.join(HERE, 'benchmarks')
 RESULTS = os.path.join(HERE, 'results')
 REFERENCE = os.path.join(BENCH, 'reference.json')
+SET = 'benchmarks'     # dataset set: 'benchmarks' (benchmarks.toml) or 'census' (census_synthetic.py)
+
+
+def use_set(name):
+    """Switch the dataset set (`--set`; Judah, 2026-12-02). 'census': every census
+    host with a recoverable companion, truths from the census orbits, datasets in
+    synthetic/benchmarks/census/ (gitignored), results by default in
+    synthetic/results/census/. The search settings are the same for both sets."""
+    global SET, BENCH, RESULTS, REFERENCE
+    if name not in ('benchmarks', 'census'):
+        raise ValueError(f'unknown set {name!r}')
+    SET = name
+    if name == 'census':
+        import census_synthetic
+        BENCH = census_synthetic.OUT_DIR
+        RESULTS = os.path.join(HERE, 'results', 'census')
+        REFERENCE = os.path.join(BENCH, 'reference.json')
 
 
 def config():
-    """The benchmark systems (benchmarks.toml) plus the [search] settings of
-    configs/search.toml (moved there 2026-12-01)."""
+    """The systems of the current set (benchmarks.toml, or the census set) plus the
+    [search] settings of configs/search.toml (moved there 2026-12-01)."""
+    if SET == 'census':
+        import census_synthetic
+        return dict(system=census_synthetic.systems(), search=search_config())
     return dict(tomllib.load(open(CONFIG, 'rb')), search=search_config())
 
 
 def datasets(cfg, system=None):
-    """(name, label, seed, stem) of every listed dataset (or one system's)."""
+    """(name, label, seed, stem) of every listed dataset (or of the systems named in
+    `system`: one name, or several separated by commas)."""
+    want = set(system.split(',')) if system else None
     out = []
     for s in cfg['system']:
-        if system and s['name'] != system:
+        if want and s['name'] not in want:
             continue
         out += [(s['name'], s['label'], k, f"{s['name']}_seed{k}") for k in s['seeds']]
     return out
@@ -166,9 +191,9 @@ def _run_one(search, s, name, label, seed, stem, ex):
     rows, spurious = match(found, truth, s['match_tol'])
     steps = [{k: v for k, v in st.items() if k not in ('dbic', 'maxima', 'known_before', 'known_after')}
              for st in res['steps']]
-    summary = dict(dataset=stem, system=name, label=label, seed=seed, settings=s,
+    summary = dict(dataset=stem, system=name, label=label, seed=seed, settings=s, set=SET,
                    code_version=code_version(), date=datetime.date.today().isoformat(),
-                   n_transits=int(stack.n), steps=steps, found=found, companions=rows,
+                   n_transits=int(stack.n), span_d=float(stack.span), steps=steps, found=found, companions=rows,
                    spurious=spurious, trend=res['trend'], trend_log=res['trend_log'])
     json.dump(summary, open(os.path.join(out, 'summary.json'), 'w'), indent=1, default=float)
     for r in rows:
@@ -470,7 +495,8 @@ def redraw(system=None):
             k += 1
         if os.path.exists(os.path.join(out, 'summary.json')):
             print('wrote', summary_figure(stem))
-        synthetic_dr4.redraw(name, seed)
+        if SET == 'benchmarks':                # census truths have no reference fit to draw
+            synthetic_dr4.redraw(name, seed)
 
 
 def generate(system=None, seed=None, task=0, ntasks=1):
@@ -481,6 +507,10 @@ def generate(system=None, seed=None, task=0, ntasks=1):
     for name, _, k, stem in todo:
         if os.path.exists(os.path.join(BENCH, f'{stem}_truth.json')):
             print(f'{stem}: exists (frozen), skipped')
+            continue
+        if SET == 'census':
+            import census_synthetic
+            census_synthetic.make_census_system(name, k)
             continue
         synthetic_dr4.make_system(name, k)
         if seed is not None and k not in next(s['seeds'] for s in cfg['system'] if s['name'] == name):
@@ -557,6 +587,8 @@ if __name__ == '__main__':
     opt = lambda k: args[args.index(k) + 1] if k in args else None   # noqa: E731
     task = int(opt('--task') or os.environ.get('SLURM_ARRAY_TASK_ID', 0))
     ntasks = int(opt('--ntasks') or 1)
+    if opt('--set'):                                    # before --out: the set sets the default results folder
+        use_set(opt('--set'))
     if opt('--out'):                                    # results folder (e.g. on cluster scratch)
         RESULTS = os.path.abspath(opt('--out'))
     over = {k: int(opt(f)) for k, f in (('M', '--M'), ('max_companions', '--max-companions')) if opt(f)}

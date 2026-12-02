@@ -182,11 +182,12 @@ def plot(t, out, spans, pmin=20.0):
 
 
 def spans_of(t):
-    """DR4 time span (d) of each dataset: {dataset: span}. Synthetic: from its frozen CSV;
-    real: summary.json 'span_d', else from its epoch file ('data')."""
+    """DR4 time span (d) of each dataset: {dataset: span}. summary.json 'span_d' where
+    saved (real runs; synthetic runs since 2026-12-02, which also covers the census set
+    in synthetic/benchmarks/census/); else the frozen CSV (synthetic) or epoch file ('data')."""
     out = {}
     for r in t.drop_duplicates('dataset').itertuples():
-        if r.real and r.span == r.span and r.span is not None:
+        if r.span is not None and r.span == r.span:
             out[r.dataset] = float(r.span)
             continue
         f = (os.path.join(ROOT, r.data) if not os.path.isabs(r.data) else r.data) if r.real else \

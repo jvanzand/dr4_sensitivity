@@ -18,5 +18,6 @@ activate_env
 read -r -a CARGS <<< "${COLLECT_ARGS:-}"
 DARGS=()
 [ "$MODE" = dr4 ] && DARGS=(--dr4-dir "$DR4_DIR")
+[ "$MODE" = synthetic ] && DARGS=(--set "${SET:-benchmarks}")
 echo "[$(date '+%F %T')] collect $MODE in $OUT"
 python -I slurm/collect.py --mode "$MODE" --out "$OUT" "${DARGS[@]+"${DARGS[@]}"}" "${CARGS[@]+"${CARGS[@]}"}"
