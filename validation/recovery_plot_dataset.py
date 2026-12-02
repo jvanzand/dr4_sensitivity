@@ -21,6 +21,10 @@ import numpy as np
 import pandas as pd
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+## Right panel (period ranges): black dashed vs grey bold, so its colours are not the left
+## panel's recovered (blue) / missed (orange) (Judah, 2026-12-02)
+SPAN_IN = ('k', 'o', '--', 1.5)          # colour, marker, line style, width: P <= DR4 span
+SPAN_OUT = ('0.55', 's', '-', 3.2)       # P > DR4 span
 SNR_CUT = 1.5          # Lammers & Winn (2025) threshold, as in recovery_plot.py
 BIN_DEX = 0.25
 FOUND = dict(color='#2a6fdb', marker='o')      # recovered: filled blue circle
@@ -74,8 +78,8 @@ def plot(t, out, pmin):
     lg = np.log10(s.snr)
     edges = np.arange(np.floor(lg.min()/BIN_DEX)*BIN_DEX, lg.max() + BIN_DEX, BIN_DEX)
     i = np.digitize(lg, edges) - 1
-    for side, sel, col, mk, lab in ((0, s.P <= span, FOUND['color'], 'o', 'P <= DR4 span'),
-                                    (1, s.P > span, MISSED['color'], 's', 'P > DR4 span')):
+    for side, sel, (col, mk, ls, lw), lab in ((0, s.P <= span, SPAN_IN, 'P <= DR4 span'),
+                                    (1, s.P > span, SPAN_OUT, 'P > DR4 span')):
         xs, ys, lo, hi, ns = [], [], [], [], []
         for b in np.unique(i[sel]):
             g = s[sel & (i == b)]
@@ -83,13 +87,13 @@ def plot(t, out, pmin):
             l, h = wilson(k, n)
             xs.append(10**(edges[b] + BIN_DEX/2)); ys.append(k/n); lo.append(max(k/n - l, 0)); hi.append(max(h - k/n, 0)); ns.append(n)
         if xs:
-            bx.errorbar(xs, ys, yerr=[lo, hi], color=col, marker=mk, ms=7, ls='-', lw=1.5, capsize=3,
+            bx.errorbar(xs, ys, yerr=[lo, hi], color=col, marker=mk, ms=7, ls=ls, lw=lw, capsize=3,
                         label=f'{lab} ({sel.sum()} companion-datasets)')
             if side == 0:
                 for x, y, n in zip(xs, ys, ns):
                     bx.annotate(str(n), (x, y), textcoords='offset points', xytext=(0, 8),
                                 ha='center', fontsize=8, color='0.3')
-    bx.axvline(SNR_CUT, color='k', ls='--', lw=1.5)
+    bx.axvline(SNR_CUT, color='k', ls=':', lw=1.2, label=f'S/N = {SNR_CUT:g}')
     bx.set(xscale='log', ylim=(-0.03, 1.05), xlabel=r'projected SNR $=\alpha_\mathrm{true}/\sigma_\mathrm{FOV}$',
            ylabel='fraction recovered')
     bx.set_title(f'Completeness, {pmin:g} d <= P ({BIN_DEX:g}-dex bins; 68% Wilson; n above points)', fontsize=12)
