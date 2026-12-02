@@ -29,7 +29,7 @@ HD 147513) give windows of minutes, and a grid down to minutes is unaffordable
 No RV noise model: the noise-sampled datasets carry white noise only.
 
 Test mode:  python -I blind_search/rv_search.py --test   (a short synthetic
-check). The HD 191939 run is validation/rv_hd191939.py.
+check).
 """
 
 import os

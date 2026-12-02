@@ -104,3 +104,50 @@ name = "HD43691"
 label = "HD 43691"
 seeds = [1, 2, 3, 4, 5]
 purpose = "census system with RVs"
+
+# Added 2026-11-30 (Judah): the two DR4 pre-release stars. Their reference RV fits use the RV tables of
+# rv_data/prerelease_rv_tables.py. Gaia-4 b: RV-only P = 512 d vs NEA 571.3 d (the RVs span about one orbit).
+[[system]]
+name = "Gaia4"
+label = "Gaia-4"
+seeds = [1, 2, 3, 4, 5]
+purpose = "DR4 pre-release star (b, P ~ 1.4 yr); compare with the search of the real pre-release data"
+
+[[system]]
+name = "HD114762"
+label = "HD 114762"
+seeds = [1, 2, 3, 4, 5]
+purpose = "DR4 pre-release star (b, 84 d, K 620 m/s); compare with the search of the real pre-release data"
+
+# Added 2026-11-30 (Judah: "5 additional random systems among the census"): random order of the 672 stage-2
+# fit-set systems without RV tables (numpy seed 20261130); the first 5 with public DACE RVs (DACE only; no Jump).
+# Skipped in that order: none before these 5 (HIP 84230 and TYC 3556-3602-1, later in the order, had no DACE RVs).
+[[system]]
+name = "HD77065"
+label = "HD 77065"
+seeds = [1, 2, 3, 4, 5]
+purpose = "random census draw 2026-11-30 (brown dwarf, 119 d, e 0.69; SOPHIE)"
+
+[[system]]
+name = "HD167677"
+label = "HD 167677"
+seeds = [1, 2, 3, 4, 5]
+purpose = "random census draw 2026-11-30 (b, 1814 d; HARPS)"
+
+[[system]]
+name = "HD170469"
+label = "HD 170469"
+seeds = [1, 2, 3, 4, 5]
+purpose = "random census draw 2026-11-30 (b, 1135 d, K 11 m/s; HIRES)"
+
+[[system]]
+name = "HD207832"
+label = "HD 207832"
+seeds = [1, 2, 3, 4, 5]
+purpose = "random census draw 2026-11-30 (b 160 d, c 1142 d; HARPS + HIRES)"
+
+[[system]]
+name = "HD82886"
+label = "HD 82886"
+seeds = [1, 2, 3, 4, 5]
+purpose = "random census draw 2026-11-30 (b, 622 d RV fit vs 705 d NEA; HIRES)"

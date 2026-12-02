@@ -56,4 +56,5 @@ expected; the real Gaia-4 planet is found and nothing more.
 | `synthetic_dr4.py` | makes a benchmark dataset and its figure |
 | `benchmark.py`, `benchmarks.toml` | runs, redraws and compares the benchmarks |
 | `reliability_tests.py` | the reliability tests |
-| `rv_hd191939.py` | the RV-only search of HD 191939 |
+| `fit_flags.py` | failure-mode log of the reference RV fits (jitter or e near a bound, P or K off from the literature, residual periodogram peak, ...) |
+| `recovery_plot.py` | recovery of the known companions vs period and median forecast SNR, with a binned completeness panel |

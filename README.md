@@ -67,13 +67,9 @@ companion 1: P = 577.4 d, e = 0.40
 ```
 
 Gaia-4 b is found at step 1; nothing more is found at step 2. Each step also writes a
-figure to `my_results/`:
-
-![One search step on Gaia-4](blind_search/docs/gaia4_real_step1.png)
-
-*Top: the real periodogram (blue) against 20 of the noise-sampled periodograms (grey)
-and the detection threshold (orange). Bottom left: how the threshold is built. Bottom
-right: residuals before and after adding the companion.*
+figure to `my_results/`: the real periodogram against example noise-sampled
+periodograms and the detection threshold, how the threshold is built, and the residuals
+before and after adding the companion.
 
 **3. Ask what the search can find** (injection/recovery map; about 95 minutes for 2000
 injections, resumable):
