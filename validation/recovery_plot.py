@@ -54,7 +54,8 @@ def load(res_dir, limit=None):
                 raise KeyError(f"{c['name']} ({s['dataset']}) not in sample/census_table.csv")
             rows.append(dict(dataset=s['dataset'], system=s['system'], name=c['name'], real=real,
                              seed=0 if real else s['seed'], P=c['P_ref'] if real else c['P_true'],
-                             snr=float(snr[c['name']]), found=c['found'] is not None))
+                             snr=float(snr[c['name']]), found=c['found'] is not None,
+                             span=s.get('span_d'), data=s.get('data')))
     return pd.DataFrame(rows)
 
 
@@ -85,7 +86,7 @@ def wilson(k, n, z=1.0):
     return c - h, c + h
 
 
-def completeness(ax, comp, pmin):
+def completeness(ax, comp, pmin, kind='synthetic'):
     """Fraction of datasets recovered per forecast-SNR bin, one curve per period range;
     each companion's own fraction drawn faintly behind."""
     groups = [('P <= DR4 span', (comp.P >= pmin) & (comp.P <= comp.span), 'C0', 'o'),
@@ -113,7 +114,7 @@ def completeness(ax, comp, pmin):
     ax.set_xscale('log')
     ax.set_ylim(-0.05, 1.05)
     ax.set_xlabel(r'median forecast SNR $=\alpha/\sigma_\mathrm{FOV}$ at $M = (2/\sqrt{3})\,M\sin i$')
-    ax.set_ylabel('fraction of synthetic datasets recovered')
+    ax.set_ylabel(f'fraction of {kind} datasets recovered')
     ax.set_title(f'Completeness vs median forecast SNR (targets with {pmin:g} d <= P <= 2 x DR4 span)', fontsize=17)
 
 
@@ -124,6 +125,10 @@ def plot(t, out, spans, pmin=20.0):
     fig, (ax, axc) = plt.subplots(1, 2, figsize=(30, 11), gridspec_kw=dict(width_ratios=[1.25, 1]))
     syn, real = t[~t.real], t[t.real]
     from matplotlib.colors import BoundaryNorm
+    real_only = not len(syn)                 # real DR4 searches only (Day 1): each companion has one dataset
+    kind = 'real DR4' if real_only else 'synthetic'
+    if real_only:
+        syn, real = real, real.iloc[:0]
     syn = syn.assign(span=syn.dataset.map(spans))
     comp = syn.groupby('name').agg(P=('P', 'first'), snr=('snr', 'first'), k=('found', 'sum'), n=('found', 'size'),
                                    span=('span', 'median'))
@@ -139,10 +144,10 @@ def plot(t, out, spans, pmin=20.0):
     sc = ax.scatter(comp.P, comp.snr, c=comp.k/comp.n, cmap='viridis', norm=norm, s=260, edgecolors='k',
                     linewidths=1.2, zorder=3)
     ax.scatter([], [], c='0.7', s=260, edgecolors='k', linewidths=1.2,
-               label=f'synthetic DR4: one companion ({len(comp)}); colour = seeds recovered (colour bar)')
+               label=f'{kind}: one companion ({len(comp)}); colour = fraction recovered (colour bar)')
     cb = fig.colorbar(sc, ax=ax, pad=0.02, ticks=np.arange(nmax + 1)/nmax)
     cb.ax.set_yticklabels([f'{i}/{nmax}' for i in range(nmax + 1)])
-    cb.set_label(f'fraction of the {nmax} synthetic datasets in which it was recovered')
+    cb.set_label(f'fraction of the {nmax} {kind} datasets in which it was recovered')
     if len(real):
         g = real.found.to_numpy()
         ax.plot(real.P[g], real.snr[g], '*', color='C1', mec='k', ms=17, zorder=4,
@@ -162,11 +167,13 @@ def plot(t, out, spans, pmin=20.0):
     ax.set_xlabel('period (d)')
     ax.set_ylabel(r'median forecast SNR $=\alpha/\sigma_\mathrm{FOV}$ at $M = (2/\sqrt{3})\,M\sin i$')
     ax.set_title(f"Blind DR4 astrometric search (scan-pair jitter prior): recovery of known companions\n"
-                 f"{syn.dataset.nunique()} synthetic datasets ({syn.system.nunique()} systems x {nmax} seeds), "
-                 f"{real.dataset.nunique()} real pre-release; recovered = period within 25%; "
-                 f"(n/{nmax}) = seeds recovered; resonance-flagged companions omitted", fontsize=17)
+                 + (f"{syn.dataset.nunique()} real DR4 datasets; recovered = period within 25%; " if real_only else
+                    f"{syn.dataset.nunique()} synthetic datasets ({syn.system.nunique()} systems x {nmax} seeds), "
+                    f"{real.dataset.nunique()} real pre-release; recovered = period within 25%; "
+                    f"(n/{nmax}) = seeds recovered; ")
+                 + "resonance-flagged companions omitted", fontsize=17)
     ax.legend(loc='upper center', bbox_to_anchor=(0.5, -0.1), ncol=2, fontsize=13, markerscale=0.7)   # below the axes: no data there
-    completeness(axc, comp, pmin)
+    completeness(axc, comp, pmin, kind)
     axc.legend(loc='upper center', bbox_to_anchor=(0.5, -0.1), ncol=2, fontsize=13)
     figtools.check_legends(fig)
     fig.savefig(out, dpi=150, bbox_inches='tight')
@@ -175,11 +182,17 @@ def plot(t, out, spans, pmin=20.0):
 
 
 def spans_of(t):
-    """DR4 time span (d) of each synthetic dataset, from its frozen CSV: {dataset: span}."""
+    """DR4 time span (d) of each dataset: {dataset: span}. Synthetic: from its frozen CSV;
+    real: summary.json 'span_d', else from its epoch file ('data')."""
     out = {}
-    for ds in t[~t.real].dataset.unique():
-        e = pd.read_csv(os.path.join(ROOT, 'validation/benchmarks', f'{ds}.csv'), usecols=['epoch']).epoch
-        out[ds] = float(e.max() - e.min())
+    for r in t.drop_duplicates('dataset').itertuples():
+        if r.real and r.span == r.span and r.span is not None:
+            out[r.dataset] = float(r.span)
+            continue
+        f = (os.path.join(ROOT, r.data) if not os.path.isabs(r.data) else r.data) if r.real else \
+            os.path.join(ROOT, 'validation/benchmarks', f'{r.dataset}.csv')
+        e = pd.read_csv(f, usecols=['epoch']).epoch
+        out[r.dataset] = float(e.max() - e.min())
     return out
 
 

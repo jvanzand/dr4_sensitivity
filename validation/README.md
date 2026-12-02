@@ -57,4 +57,5 @@ expected; the real Gaia-4 planet is found and nothing more.
 | `benchmark.py`, `benchmarks.toml` | runs, redraws and compares the benchmarks |
 | `reliability_tests.py` | the reliability tests |
 | `fit_flags.py` | failure-mode log of the reference RV fits (jitter or e near a bound, P or K off from the literature, residual periodogram peak, ...) |
+| `dr4_search.py` | Day-1 run: blind search of the real DR4 epochs of the fit-set systems, scored against the published orbits (Slurm array ready) |
 | `recovery_plot.py` | recovery of the known companions vs period and median forecast SNR, with a binned completeness panel |
