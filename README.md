@@ -21,6 +21,7 @@ companions in Gaia epoch astrometry without any prior knowledge of the planets.
 | `fits_rv/`, `configs/` | fits of the RV measurements |
 | `data_conversion/` | Gaia DR4 pre-release epoch astrometry for 12 stars |
 | `tests/` | tests |
+| `slurm/` | scripts to run the searches on a Slurm cluster |
 
 ## Quick start: the blind companion search
 

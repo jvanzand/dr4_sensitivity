@@ -25,6 +25,11 @@ Matching: an injected companion is recovered if a detection's period is within
 detection matching no injected companion is spurious.
 
 Usage:  python -I synthetic/benchmark.py run [--system HD39091]
+        Cluster options (run, generate): --task I --ntasks N (this task's share of the
+        datasets: I, I+N, ...; I defaults to SLURM_ARRAY_TASK_ID); run only: --resume
+        (skip datasets with a summary.json), --cpus C (worker processes; default
+        SLURM_CPUS_PER_TASK), --out DIR (results folder), --M, --max-companions
+        (override the search settings, for smoke tests).
 Test mode:  python -I synthetic/benchmark.py --test   (the toml parses, every
             listed dataset exists, a saved step reloads; no search)
 """
@@ -114,48 +119,69 @@ def run_jitter_prior(stem):
     return JITTER_PRIOR[s.get('jitter_prior', 'none')]
 
 
-def run(system=None):
+def pool(cpus=None):
+    """Process pool for the noise-sampled datasets: `cpus` workers, else
+    SLURM_CPUS_PER_TASK, else all CPUs but one (os.cpu_count() would
+    oversubscribe a Slurm allocation)."""
+    from concurrent.futures import ProcessPoolExecutor
+    n = cpus or int(os.environ.get('SLURM_CPUS_PER_TASK', 0)) or max(1, (os.cpu_count() or 2) - 1)
+    return ProcessPoolExecutor(n)
+
+
+def run(system=None, task=0, ntasks=1, resume=False, cpus=None, overrides=None):
+    """Search the listed datasets (or one system's). task/ntasks: this array
+    task's share (datasets task, task + ntasks, ...); resume: skip datasets
+    whose summary.json exists; overrides: search settings replaced (e.g. a
+    smoke test's M)."""
     import search
     cfg = config()
-    s = cfg['search']
-    for name, label, seed, stem in datasets(cfg, system):
-        if not os.path.exists(os.path.join(BENCH, f'{stem}.csv')):
-            print(f'{stem}: no dataset yet (run generate); skipped', flush=True)
-            continue
-        stack, truth = load(stem)
-        out = os.path.join(RESULTS, stem)
-        if os.path.isdir(out):                 # a previous run's steps must not outlive it (redraw reads them all)
-            import glob
-            for f in glob.glob(os.path.join(out, 'step*.npz')) + glob.glob(os.path.join(out, f'{stem}_step*.png')):
-                os.remove(f)
-        periods = [c['rv_based']['P_d'] for c in truth['companions']]
-        print(f'{stem} ({label}): {stack.n} transits over {stack.span:.0f} d; injected periods '
-              f'{[round(p, 2) for p in periods]}', flush=True)
-        res = search.run_search(stack, M=s['M'], fap=s['fap'], pmin=s['pmin_d'],
-                                max_companions=s['max_companions'], truth=periods, tol=s['match_tol'],
-                                label=stem, out_dir=out, save_dir=out, truth_label='injected period',
-                                e_max=s.get('e_max'), max_trend=s.get('max_trend', 0),
-                                jitter_prior=JITTER_PRIOR[s.get('jitter_prior', 'pairs')])
-        found = found_orbits(res['stack'], res['known'])
-        rows, spurious = match(found, truth, s['match_tol'])
-        steps = [{k: v for k, v in st.items() if k not in ('dbic', 'maxima', 'known_before', 'known_after')}
-                 for st in res['steps']]
-        summary = dict(dataset=stem, system=name, label=label, seed=seed, settings=s,
-                       code_version=code_version(), date=datetime.date.today().isoformat(),
-                       n_transits=int(stack.n), steps=steps, found=found, companions=rows,
-                       spurious=spurious, trend=res['trend'], trend_log=res['trend_log'])
-        json.dump(summary, open(os.path.join(out, 'summary.json'), 'w'), indent=1, default=float)
-        for r in rows:
-            f = r['found']
-            print(f"  {r['name']}: P = {r['P_true']:.2f} d, a_star = {r['a_star_true_mas']:.3g} mas -> "
-                  + (f"FOUND P = {f['P_d']:.2f} d, e = {f['e']:.3f}, a_star = {f['a_star_mas']:.3g} mas"
-                     if f else 'not found'))
-        for f in spurious:
-            print(f"  SPURIOUS: P = {f['P_d']:.2f} d, a_star = {f['a_star_mas']:.3g} mas")
-        try:                                   # a figure problem must not stop the searches
-            print('wrote', summary_figure(stem))
-        except Exception as e:
-            print(f'  SUMMARY FIGURE FAILED for {stem}: {e!r} (search products are saved)', flush=True)
+    s = dict(cfg['search'], **(overrides or {}))
+    with pool(cpus) as ex:
+        for name, label, seed, stem in datasets(cfg, system)[task::ntasks]:
+            if resume and os.path.exists(os.path.join(RESULTS, stem, 'summary.json')):
+                print(f'{stem}: done (summary.json exists); skipped', flush=True)
+                continue
+            _run_one(search, s, name, label, seed, stem, ex)
+
+
+def _run_one(search, s, name, label, seed, stem, ex):
+    if not os.path.exists(os.path.join(BENCH, f'{stem}.csv')):
+        print(f'{stem}: no dataset yet (run generate); skipped', flush=True)
+        return
+    stack, truth = load(stem)
+    out = os.path.join(RESULTS, stem)
+    if os.path.isdir(out):                 # a previous run's steps must not outlive it (redraw reads them all)
+        import glob
+        for f in glob.glob(os.path.join(out, 'step*.npz')) + glob.glob(os.path.join(out, f'{stem}_step*.png')):
+            os.remove(f)
+    periods = [c['rv_based']['P_d'] for c in truth['companions']]
+    print(f'{stem} ({label}): {stack.n} transits over {stack.span:.0f} d; injected periods '
+          f'{[round(p, 2) for p in periods]}', flush=True)
+    res = search.run_search(stack, executor=ex, M=s['M'], fap=s['fap'], pmin=s['pmin_d'],
+                            max_companions=s['max_companions'], truth=periods, tol=s['match_tol'],
+                            label=stem, out_dir=out, save_dir=out, truth_label='injected period',
+                            e_max=s.get('e_max'), max_trend=s.get('max_trend', 0),
+                            jitter_prior=JITTER_PRIOR[s.get('jitter_prior', 'pairs')])
+    found = found_orbits(res['stack'], res['known'])
+    rows, spurious = match(found, truth, s['match_tol'])
+    steps = [{k: v for k, v in st.items() if k not in ('dbic', 'maxima', 'known_before', 'known_after')}
+             for st in res['steps']]
+    summary = dict(dataset=stem, system=name, label=label, seed=seed, settings=s,
+                   code_version=code_version(), date=datetime.date.today().isoformat(),
+                   n_transits=int(stack.n), steps=steps, found=found, companions=rows,
+                   spurious=spurious, trend=res['trend'], trend_log=res['trend_log'])
+    json.dump(summary, open(os.path.join(out, 'summary.json'), 'w'), indent=1, default=float)
+    for r in rows:
+        f = r['found']
+        print(f"  {r['name']}: P = {r['P_true']:.2f} d, a_star = {r['a_star_true_mas']:.3g} mas -> "
+              + (f"FOUND P = {f['P_d']:.2f} d, e = {f['e']:.3f}, a_star = {f['a_star_mas']:.3g} mas"
+                 if f else 'not found'))
+    for f in spurious:
+        print(f"  SPURIOUS: P = {f['P_d']:.2f} d, a_star = {f['a_star_mas']:.3g} mas")
+    try:                                   # a figure problem must not stop the searches
+        print('wrote', summary_figure(stem))
+    except Exception as e:
+        print(f'  SUMMARY FIGURE FAILED for {stem}: {e!r} (search products are saved)', flush=True)
 
 
 TERM = {1: 'acceleration', 2: 'jerk'}
@@ -447,11 +473,11 @@ def redraw(system=None):
         synthetic_dr4.redraw(name, seed)
 
 
-def generate(system=None, seed=None):
+def generate(system=None, seed=None, task=0, ntasks=1):
     import synthetic_dr4
     cfg = config()
     todo = ([(system, None, seed, f'{system}_seed{seed}')] if system and seed is not None
-            else datasets(cfg, system))
+            else datasets(cfg, system)[task::ntasks])
     for name, _, k, stem in todo:
         if os.path.exists(os.path.join(BENCH, f'{stem}_truth.json')):
             print(f'{stem}: exists (frozen), skipped')
@@ -529,14 +555,19 @@ def selftest():
 if __name__ == '__main__':
     args = sys.argv[1:]
     opt = lambda k: args[args.index(k) + 1] if k in args else None   # noqa: E731
+    task = int(opt('--task') or os.environ.get('SLURM_ARRAY_TASK_ID', 0))
+    ntasks = int(opt('--ntasks') or 1)
+    if opt('--out'):                                    # results folder (e.g. on cluster scratch)
+        RESULTS = os.path.abspath(opt('--out'))
+    over = {k: int(opt(f)) for k, f in (('M', '--M'), ('max_companions', '--max-companions')) if opt(f)}
     if '--test' in args:
         selftest()
     elif 'run' in args:
-        run(opt('--system'))
+        run(opt('--system'), task, ntasks, '--resume' in args, int(opt('--cpus') or 0) or None, over)
     elif 'redraw' in args:
         redraw(opt('--system'))
     elif 'generate' in args:
-        generate(opt('--system'), int(opt('--seed')) if opt('--seed') else None)
+        generate(opt('--system'), int(opt('--seed')) if opt('--seed') else None, task, ntasks)
     elif 'compare' in args:
         compare('--update-reference' in args)
     else:

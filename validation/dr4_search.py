@@ -24,6 +24,7 @@ companions with role, P_ref = published period, found), <name>.log; step arrays
 Usage:
   python -I validation/dr4_search.py --dr4-dir DIR --out OUT [--systems A B ...]
                                      [--task I --ntasks N] [--figures] [--cpus C]
+                                     [--M M] [--max-companions K]   (smoke tests)
     default systems: every fit-set system (sample/stage1_systems.csv, fit_set);
     --task/--ntasks: this Slurm array task's share (systems I, I+N, I+2N, ...);
     done systems (summary.json present) are skipped, so a rerun resumes.
@@ -144,9 +145,12 @@ def main():
     ap.add_argument('--ntasks', type=int, default=int(os.environ.get('SLURM_ARRAY_TASK_COUNT', 1)))
     ap.add_argument('--cpus', type=int, default=int(os.environ.get('SLURM_CPUS_PER_TASK', 0)) or None)
     ap.add_argument('--figures', action='store_true')
+    ap.add_argument('--M', type=int, help='override M (smoke tests)')
+    ap.add_argument('--max-companions', type=int, help='override max_companions (smoke tests)')
     ap.add_argument('--test', action='store_true')
     a = ap.parse_args()
     s = common.search_config()
+    s.update({k: v for k, v in (('M', a.M), ('max_companions', a.max_companions)) if v})
     tab = systems_table()
     if a.test:
         s.update(M=10, max_companions=1)

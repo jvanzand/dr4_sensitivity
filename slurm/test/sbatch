@@ -1,0 +1,58 @@
+#!/usr/bin/env python3
+"""Stand-in for Slurm's sbatch, for slurm/local_test.sh only (no Slurm on a laptop).
+
+Runs the job at once, in this process's foreground, with the environment Slurm would
+give it: the --export variables, SLURM_SUBMIT_DIR, SLURM_CPUS_PER_TASK, and for
+--array=0-N one run per task with SLURM_ARRAY_TASK_ID / _COUNT / SLURM_ARRAY_JOB_ID.
+Output goes to the file of --output with %x, %j, %A, %a replaced (as Slurm does).
+Every call is appended to $FAKE_SBATCH_LOG. Prints a job id (--parsable). Options it
+does not use (--account, --partition, --mem, --time, --dependency, --job-name) are
+only recorded: their effect on a real cluster is not tested here.
+"""
+import os
+import re
+import subprocess
+import sys
+
+args = sys.argv[1:]
+opts, script = {}, None
+for a in args:
+    if a.startswith('--'):
+        k, _, v = a[2:].partition('=')
+        opts[k] = v
+    else:
+        script = a
+assert script, 'no batch script given'
+for line in open(script):                       # #SBATCH defaults, overridden by the command line
+    m = re.match(r'#SBATCH --([\w-]+)=?(.*)', line.strip())
+    if m and m.group(1) not in opts:
+        opts[m.group(1)] = m.group(2)
+state = os.path.join(os.environ.get('TMPDIR', '/tmp'), 'fake_sbatch_jobid')
+jid = int(open(state).read()) + 1 if os.path.exists(state) else 1000
+open(state, 'w').write(str(jid))
+with open(os.environ.get('FAKE_SBATCH_LOG', os.devnull), 'a') as f:
+    f.write(f'{jid}: sbatch {" ".join(args)}\n')
+
+env = dict(os.environ) if opts.get('export', 'ALL').startswith('ALL') else {'PATH': os.environ['PATH']}
+for kv in opts.get('export', 'ALL').split(',')[1:]:
+    k, _, v = kv.partition('=')
+    env[k] = v
+env.update(SLURM_SUBMIT_DIR=os.getcwd(), SLURM_JOB_ID=str(jid), SLURM_CPUS_PER_TASK=opts.get('cpus-per-task', '1'))
+tasks = [None]
+if 'array' in opts:
+    lo, hi = map(int, opts['array'].split('-'))
+    tasks = list(range(lo, hi + 1))
+rc = 0
+for t in tasks:
+    e = dict(env)
+    out = opts.get('output', 'slurm-%j.out').replace('%x', opts.get('job-name', 'job')).replace('%j', str(jid))
+    if t is not None:
+        e.update(SLURM_ARRAY_JOB_ID=str(jid), SLURM_ARRAY_TASK_ID=str(t), SLURM_ARRAY_TASK_COUNT=str(len(tasks)))
+        out = out.replace('%A', str(jid)).replace('%a', str(t))
+    os.makedirs(os.path.dirname(out) or '.', exist_ok=True)
+    with open(out, 'w') as fh:
+        r = subprocess.run(['bash', script], env=e, stdout=fh, stderr=subprocess.STDOUT)
+    rc = rc or r.returncode
+    with open(os.environ.get('FAKE_SBATCH_LOG', os.devnull), 'a') as f:
+        f.write(f'{jid}' + (f'_{t}' if t is not None else '') + f': exit {r.returncode}, log {out}\n')
+print(jid)

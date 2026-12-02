@@ -64,3 +64,6 @@ synthetic/benchmarks/*
 # RVs of HD 114762 (source not recorded; may include Jump HIRES): local only (2026-12-01)
 data_conversion/RAW_RV_HD114762.csv
 data_conversion/RV_data_HD114762.csv
+
+# Slurm job logs (slurm/submit.sh)
+slurm/logs/
