@@ -34,7 +34,7 @@ stopped and resumed. The map is the kernel-smoothed recovered fraction in (log
 a, log m) with all injections shown.
 
 Options (2026-11-16): `--epochs STEM` runs on the epochs, errors and host
-(mass, parallax) of a benchmark dataset (validation/benchmarks/STEM.csv and
+(mass, parallax) of a benchmark dataset (synthetic/benchmarks/STEM.csv and
 its truth JSON) instead of Gaia-4; the setting goes through the environment
 (INJ_EPOCHS), so the worker processes see it. The maps fit planetary models
 only, no trend terms (Judah, 2026-11-17; a trial with trends cost recoveries at
@@ -84,7 +84,7 @@ def configure(epochs=None):
     g = globals()
     g['EPOCHS'] = os.environ.get('INJ_EPOCHS') or None
     if g['EPOCHS']:
-        bench = os.path.join(ROOT, 'validation', 'benchmarks')
+        bench = os.path.join(ROOT, 'synthetic', 'benchmarks')
         fx = json.load(open(os.path.join(bench, f"{g['EPOCHS']}_truth.json")))['fixed']
         g.update(EPOCH_CSV=os.path.join(bench, f"{g['EPOCHS']}.csv"), MS=float(fx['mstar_msun']),
                  PLX=float(fx['parallax_mas']), HOST=g['EPOCHS'])

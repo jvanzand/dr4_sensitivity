@@ -14,7 +14,8 @@ companions in Gaia epoch astrometry without any prior knowledge of the planets.
 |---|---|
 | `blind_search/` | the blind companion search (quick start below) |
 | `injection/` | injection/recovery: what the search can find |
-| `validation/` | benchmarks and reliability tests of the search |
+| `validation/` | reliability tests of the search; runs on real DR4 data |
+| `synthetic/` | synthetic DR4 data of known RV systems (benchmarks); needed only until real DR4 data exist |
 | `sample/` | catalog of known giant planets and brown dwarfs found by RV surveys |
 | `rv_data/` | the RV measurements of those systems, from public archives |
 | `fits_rv/`, `configs/` | fits of the RV measurements |
@@ -85,12 +86,13 @@ python -I injection/injection_map.py plot --out injection/results/my_map.jsonl
 fraction recovered.*
 
 **4. Rerun the benchmarks** (synthetic DR4 data of known RV systems, frozen in
-`validation/benchmarks/`) and compare with the stored reference:
+`synthetic/benchmarks/`) and compare with the stored reference:
 
 ```bash
-python -I validation/benchmark.py run
-python -I validation/benchmark.py compare
+python -I synthetic/benchmark.py run
+python -I synthetic/benchmark.py compare
 ```
 
 More in [blind_search/README.md](blind_search/README.md),
-[injection/README.md](injection/README.md) and [validation/README.md](validation/README.md).
+[injection/README.md](injection/README.md), [validation/README.md](validation/README.md) and
+[synthetic/README.md](synthetic/README.md).

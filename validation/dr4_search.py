@@ -2,7 +2,7 @@
 the stage-2 fit-set systems, scored against the published orbits (no RV comparison).
 
 Per system: load its DR4 epochs (`data.load_gaia_dr4`), run `search.run_search` with
-the [search] settings of validation/benchmarks.toml (scan-pair jitter prior, trend
+the [search] settings of configs/search.toml (scan-pair jitter prior, trend
 terms), and match each detection to the system's published companions by period
 (|P/P_pub - 1| < match_tol, nearest first, largest median forecast SNR first).
 Companions:
@@ -47,7 +47,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 for d in ('blind_search', 'validation', 'sample'):
     sys.path.insert(0, os.path.join(ROOT, d))
-import benchmark   # noqa: E402
+import common      # noqa: E402
 import census      # noqa: E402
 
 CATALOG = os.path.join(ROOT, 'sample', 'stage1_catalog.csv')
@@ -115,13 +115,13 @@ def search_one(source_id, name, path, out_root, s, figures=False, executor=None)
                             tol=s['match_tol'], label=name, out_dir=out if figures else None,
                             save_dir=out if figures else None, truth_label='published period',
                             e_max=s.get('e_max'), max_trend=s.get('max_trend', 0),
-                            jitter_prior=benchmark.JITTER_PRIOR[s['jitter_prior']])
-    found = benchmark.found_orbits(res['stack'], res['known'])
+                            jitter_prior=common.JITTER_PRIOR[s['jitter_prior']])
+    found = common.found_orbits(res['stack'], res['known'])
     rows, spurious = match(found, comps, s['match_tol'])
     steps = [{k: v for k, v in st.items() if k not in ('dbic', 'maxima', 'known_before', 'known_after')}
              for st in res['steps']]
     summ = dict(dataset=name, system=name, source_id=source_id, data=path, settings=s,
-                code_version=benchmark.code_version(), date=datetime.date.today().isoformat(),
+                code_version=common.code_version(), date=datetime.date.today().isoformat(),
                 minutes=(time.time() - t0)/60, n_transits=int(stack.n), span_d=float(stack.span),
                 steps=steps, found=found, companions=rows, spurious=spurious,
                 trend=res['trend'], trend_log=res['trend_log'])
@@ -146,7 +146,7 @@ def main():
     ap.add_argument('--figures', action='store_true')
     ap.add_argument('--test', action='store_true')
     a = ap.parse_args()
-    s = dict(benchmark.config()['search'])
+    s = common.search_config()
     tab = systems_table()
     if a.test:
         s.update(M=10, max_companions=1)

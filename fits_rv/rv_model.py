@@ -2,7 +2,7 @@
 and literature priors (Judah, 2026-11-20: the blind RV search that lived here as
 companion_search.py was removed; the blind RV search is blind_search/rv_search.py).
 
-Used by the reference RV fit of the benchmarks (validation/synthetic_dr4.py).
+Used by the reference RV fit (fits_rv/reference_fit.py).
 
 Parameters per companion: ln P, ln K, sqrt(e) cos w, sqrt(e) sin w, M0 (at the RV
 reference time `RVData.tref`); then the trend coefficients (order 0-2, in m/s per

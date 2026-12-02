@@ -70,7 +70,7 @@ passed on 2026-11-13.
 ```bash
 python -I tests/test_blind_search.py --quick      # unit tests, about 1.5 minutes
 python -I validation/reliability_tests.py         # reliability tests, about 8 minutes
-python -I validation/benchmark.py run             # benchmark systems
+python -I synthetic/benchmark.py run              # benchmark systems
 ```
 
 The root [README](../README.md) shows how to search your own data and how to build an

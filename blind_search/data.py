@@ -153,7 +153,7 @@ def system_of(path):
 def read_rv_table(path, system=None, nightly=True):
     """The one loader of project RV tables (rv_data/systems/*.csv), shared by the
     blind RV search (`load_rv_project`) and the benchmarks' reference RV fit
-    (validation/synthetic_dr4.load_rvs; Judah, 2026-11-20): non-junk rows with an
+    (fits_rv/reference_fit.load_rvs; Judah, 2026-11-20): non-junk rows with an
     RV and an error, minus the RVs listed for the system in
     rv_data/excluded_rvs.csv (matched by dataset and BJD_TCB within 1e-4 d),
     then binned per night and dataset (`bin_nightly`) unless `nightly` is False;

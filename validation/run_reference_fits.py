@@ -1,6 +1,6 @@
 """Run the reference (assisted) RV fit of one or more systems, in parallel.
 
-The reference RV fit (`synthetic_dr4.reference_rv_fit`) is the baseline RV model
+The reference RV fit (`reference_fit.reference_rv_fit`, fits_rv/reference_fit.py) is the baseline RV model
 of a system: its literature companions (plus the context companions that failed a
 census cut) under priors, a trend or long-period Keplerian if the RVs need one,
 on the nightly-binned RVs. This script runs it per system and saves, in
@@ -55,8 +55,8 @@ def all_systems():
 def fit_system(system, trend_replaces_long=None):
     """The reference RV fit of one system (prints its progress).
     trend_replaces_long: may a trend replace a known companion whose period
-    exceeds the RV span (None: synthetic_dr4.TREND_REPLACES_LONG)?"""
-    import synthetic_dr4 as sd
+    exceeds the RV span (None: reference_fit.TREND_REPLACES_LONG)?"""
+    import reference_fit as sd
     return sd.reference_rv_fit(system, trend_replaces_long)
 
 
@@ -154,7 +154,7 @@ def plot_fit(fit, path):
     import matplotlib.pyplot as plt
     import figtools
     import rv_model as cs
-    import synthetic_dr4 as sd
+    import reference_fit as sd
     matplotlib.rc_file(os.path.join(ROOT, 'matplotlibrc'))
     rv, th, n, tord = fit['rv'], fit['theta'], fit['npl'], fit['tord']
     P = cs.PARAMS_PER_PLANET

@@ -42,6 +42,7 @@ HANDOFF.md
 # Run outputs stay local; keep the repo minimal (Judah, 2026-11-16)
 injection/results/
 validation/results/
+synthetic/results/
 fits_rv/results_WithLitPlanets/
 sample/*_output.txt
 tmp_figures/
@@ -57,8 +58,8 @@ rv_data/rv_duplicates.csv
 rv_data/rv_outliers.csv
 
 # Frozen synthetic benchmark datasets: local only (Judah, 2026-12-01: do not track large sets of benchmark or test files)
-validation/benchmarks/*
-!validation/benchmarks/reference.json
+synthetic/benchmarks/*
+!synthetic/benchmarks/reference.json
 
 # RVs of HD 114762 (source not recorded; may include Jump HIRES): local only (2026-12-01)
 data_conversion/RAW_RV_HD114762.csv

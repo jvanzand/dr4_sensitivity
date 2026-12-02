@@ -1,22 +1,14 @@
-# Benchmark set for the blind astrometric search (validation/benchmark.py).
+# Benchmark set for the blind astrometric search (synthetic/benchmark.py).
 #
 # Each system is a known RV system; its synthetic Gaia DR4 datasets (one per seed) are
-# frozen in validation/benchmarks/ and never regenerated, so every version of the search
+# frozen in synthetic/benchmarks/ and never regenerated, so every version of the search
 # is tested on identical data. Systems chosen by Judah on 2026-11-10. Regenerated on
 # 2026-11-16 with RV trends injected as the acceleration of a drawn trend companion.
 # Regenerated on 2026-11-21 (Judah) for all 13 systems with RV tables, from the saved reference
 # fits (validation/results/reference_fits/; maximum likelihood, nightly-binned RVs; NEA orbits for
 # NEA companions the RVs do not detect).
 
-[search]                  # settings of search.run_search used for every benchmark
-M = 50                    # noise-sampled datasets per simulated threshold
-fap = 1e-3                # false-alarm probability per decision
-pmin_d = 20.0             # shortest trial period (d); longest = 2 x the DR4 span
-max_companions = 4
-match_tol = 0.25          # a detection matches an injected companion if |P/P_true - 1| < this
-e_max = 0.99              # eccentricity cap of the refits (search default 0.7; 0.99 tried 2026-11-16)
-max_trend = 2             # astrometric trend allowed: 1 = acceleration, 2 = + jerk (2026-11-16)
-jitter_prior = "pairs"    # scan-pair term in every jitter fit; default since 2026-11-30 (Judah); "none" = off
+# Search settings: configs/search.toml (moved 2026-12-01).
 
 [[system]]
 name = "HD39091"

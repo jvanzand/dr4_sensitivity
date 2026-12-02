@@ -2,7 +2,7 @@
 known target companion, one marker per companion, shaded by the fraction of its synthetic
 datasets (seeds) in which the search recovered it (period within the match tolerance).
 
-Inputs: the summary.json files of one results folder (validation/benchmark.py runs of the
+Inputs: the summary.json files of one results folder (synthetic/benchmark.py runs of the
 frozen synthetic datasets, and searches of real DR4 data, whose summary.json has a 'data'
 key). Median forecast SNR = alpha / sigma_FOV at the median true mass over isotropic
 inclinations, (2/sqrt 3) M sin i (`census.median_snr`; true masses unchanged; Judah,
@@ -190,7 +190,7 @@ def spans_of(t):
             out[r.dataset] = float(r.span)
             continue
         f = (os.path.join(ROOT, r.data) if not os.path.isabs(r.data) else r.data) if r.real else \
-            os.path.join(ROOT, 'validation/benchmarks', f'{r.dataset}.csv')
+            os.path.join(ROOT, 'synthetic/benchmarks', f'{r.dataset}.csv')
         e = pd.read_csv(f, usecols=['epoch']).epoch
         out[r.dataset] = float(e.max() - e.min())
     return out

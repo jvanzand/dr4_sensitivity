@@ -51,7 +51,7 @@ K_FACTOR = 1.5
 RESID_FAP = 1e-3           # the blind search's false-alarm probability per decision
 RESID_PMIN_D = 1.5
 RESID_RMS_FACTOR = 3.0
-EXTRA_E_MAX = 0.95         # synthetic_dr4.EXTRA_E_MAX (not imported: that module loads the catalog)
+EXTRA_E_MAX = 0.95         # = reference_fit.EXTRA_E_MAX (fits_rv/reference_fit.py)
 
 
 def residuals(fit):

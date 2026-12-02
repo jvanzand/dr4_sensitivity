@@ -11,8 +11,8 @@ are written to the gitignored `results/` folders and can be redrawn from saved f
 | `plots.redraw_step` | the same figure, redrawn from a step saved by `search.run_search(save_dir=...)` (no search) | any path |
 | `figtools.legend_clear`, `figtools.check_legends` | legends placed where they cover no data, and the check run before every save | (helpers) |
 | `injection/injection_map.py plot` (`plot_map`) | the injection/recovery map: every injection with smoothed completeness contours | `injection/figures/<results-file-stem>.png` |
-| `validation/synthetic_dr4.py` (`process_figure`) | how a benchmark dataset is made: RVs and reference fit, ground truth, zero-planet model, injected data | `validation/results/figures/synthetic_<system>_seed<k>.png` |
-| `validation/benchmark.py run` / `redraw` | the step figures of every benchmark dataset | `validation/results/<system>_seed<k>/` |
+| `synthetic/synthetic_dr4.py` (`process_figure`) | how a benchmark dataset is made: RVs and reference fit, ground truth, zero-planet model, injected data | `synthetic/results/figures/synthetic_<system>_seed<k>.png` |
+| `synthetic/benchmark.py run` / `redraw` | the step figures of every benchmark dataset | `synthetic/results/<system>_seed<k>/` |
 | `docs/make_pipeline_cartoon.py` | cartoon of the whole pipeline, DR4 download to assessment, 7 steps (needs TeX) | `docs/pipeline_cartoon.png` |
 | `docs/make_flowchart_simple.py` | the simple algorithm flowchart (output not in git since 2026-12-01) | `docs/search_flowchart.png` |
 | `docs/make_flowchart.py` | the detailed developer flowchart with the mathematics (needs TeX) | `docs/search_flowchart_detailed.png` |

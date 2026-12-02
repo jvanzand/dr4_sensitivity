@@ -1,7 +1,7 @@
 """Benchmark runner for the blind astrometric search.
 
-The benchmark set (validation/benchmarks.toml) is a list of known RV systems,
-each with one or more frozen synthetic DR4 datasets (validation/benchmarks/,
+The benchmark set (synthetic/benchmarks.toml) is a list of known RV systems,
+each with one or more frozen synthetic DR4 datasets (synthetic/benchmarks/,
 made by synthetic_dr4.py). Every version of the search runs on the same data,
 so results can be compared over time.
 
@@ -10,13 +10,13 @@ Modes:
              `--system NAME --seed K` makes one (then add K to the toml)
   run        search every dataset (or `--system NAME`) with the toml settings;
              saves every step's products, step figures, a summary.json and the
-             known-vs-recovered summary figure in validation/results/<NAME>_seed<K>/
+             known-vs-recovered summary figure in synthetic/results/<NAME>_seed<K>/
              (not in git)
   redraw     redraw every figure from the saved products (no search): step
              figures, the known-vs-recovered summary figure and the
              synthetic-data process figure
   compare    table of the current results against the stored reference
-             (validation/benchmarks/reference.json, in git);
+             (synthetic/benchmarks/reference.json, in git; the datasets are local only since 2026-12-01);
              `--update-reference` replaces the reference with the current
              results
 
@@ -24,15 +24,14 @@ Matching: an injected companion is recovered if a detection's period is within
 `match_tol` of its period (nearest first, one detection per companion); a
 detection matching no injected companion is spurious.
 
-Usage:  python -I validation/benchmark.py run [--system HD39091]
-Test mode:  python -I validation/benchmark.py --test   (the toml parses, every
+Usage:  python -I synthetic/benchmark.py run [--system HD39091]
+Test mode:  python -I synthetic/benchmark.py --test   (the toml parses, every
             listed dataset exists, a saved step reloads; no search)
 """
 
 import datetime
 import json
 import os
-import subprocess
 import sys
 import tomllib
 
@@ -40,7 +39,7 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-for _d in ('blind_search', 'injection'):
+for _d in ('blind_search', 'injection', 'fits_rv', 'validation'):
     sys.path.insert(0, os.path.join(ROOT, _d))
 sys.path.insert(0, HERE)
 os.environ.setdefault('OMP_NUM_THREADS', '1')
@@ -49,6 +48,7 @@ os.environ.setdefault('OPENBLAS_NUM_THREADS', '1')
 import data  # noqa: E402
 import model  # noqa: E402
 import orbit  # noqa: E402
+from common import JITTER_PRIOR, code_version, found_orbits, search_config  # noqa: E402,F401  (shared with real-DR4 runs)
 
 CONFIG = os.path.join(HERE, 'benchmarks.toml')
 BENCH = os.path.join(HERE, 'benchmarks')
@@ -57,7 +57,9 @@ REFERENCE = os.path.join(BENCH, 'reference.json')
 
 
 def config():
-    return tomllib.load(open(CONFIG, 'rb'))
+    """The benchmark systems (benchmarks.toml) plus the [search] settings of
+    configs/search.toml (moved there 2026-12-01)."""
+    return dict(tomllib.load(open(CONFIG, 'rb')), search=search_config())
 
 
 def datasets(cfg, system=None):
@@ -76,30 +78,6 @@ def load(stem):
     return stack, truth
 
 
-def code_version():
-    try:
-        r = subprocess.run(['git', '-C', ROOT, 'describe', '--always', '--dirty'],
-                           capture_output=True, text=True)
-        return r.stdout.strip() or 'unknown'
-    except OSError:
-        return 'unknown'
-
-
-def found_orbits(stack, known):
-    """Each detected companion's (P, e, M0) and its orbit from the fitted
-    Thiele-Innes constants: star's semi-major axis (mas), i, omega, Omega."""
-    if not known:
-        return []
-    coef = stack.fit_free_jitter(stack.design(known))[0]
-    out = []
-    for i, (P, e, M0) in enumerate(known):
-        k = stack.k_base + stack.k_comp_astro*i
-        A, B, F, G = coef[k:k + 4]
-        a, inc, w, Om = orbit.elements_from_ti(A, B, F, G)
-        out.append(dict(P_d=float(P), e=float(e), M0_deg=float(np.degrees(M0) % 360), a_star_mas=float(a),
-                        inc_deg=float(np.degrees(inc)), omega_deg=float(np.degrees(w) % 360),
-                        Omega_deg=float(np.degrees(Om) % 360)))
-    return out
 
 
 def match(found, truth, tol):
@@ -125,7 +103,6 @@ def match(found, truth, tol):
     return rows, [found[i] for i in left]
 
 
-JITTER_PRIOR = {'none': None, 'pairs': 'pairs'}     # toml has no null
 
 
 def run_jitter_prior(stem):
@@ -290,7 +267,7 @@ def summary_figure(stem):
     search): (left) star's astrometric semi-major axis versus period, with
     the searched period range and the median per-transit error; (right) the
     star's sky orbit, injected versus recovered; (bottom) a table of the orbit
-    elements. Written to validation/results/<stem>/<stem>_summary.png."""
+    elements. Written to synthetic/results/<stem>/<stem>_summary.png."""
     import matplotlib
     matplotlib.rc_file(os.path.join(ROOT, 'matplotlibrc'))
     import matplotlib.pyplot as plt
