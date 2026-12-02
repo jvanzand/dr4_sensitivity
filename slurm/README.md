@@ -27,6 +27,10 @@ datasets) followed by a collect job (`collect.sbatch` -> `collect.py`), which wr
 `slurm/logs/`. Submitting again with `--out <same folder>` skips everything already done.
 `--dry-run` prints the `sbatch` commands without submitting.
 
+At most `MAXRUN` array tasks run at once (`env.sh`; default 8 x 16 CPUs = 128, half of Sirius),
+since Sirius has no per-user limits and its fair-share priority only orders the queue.
+`MAXRUN=0 slurm/submit.sh ...` lifts the cap for a short run on an idle cluster.
+
 Synthetic runs need, besides the repository: the gaiamock scanning law (`gaiamock-download`),
 the reference RV fits (`validation/results/reference_fits/*_fit.pkl`) and
 `synthetic/data/gaia_dr3_astrometry.csv`; missing benchmark datasets are then made in the job.

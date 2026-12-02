@@ -17,6 +17,7 @@
 #              full search settings (a test subset); the array shrinks to one task per system
 #   --dry-run  print the sbatch commands, submit nothing
 #   --out DIR  results folder (default $RESULTS_ROOT/<mode>[_smoke]_<date>)
+# At most $MAXRUN tasks run at once (slurm/env.sh; default 8 = half of Sirius); MAXRUN=0 slurm/submit.sh ... lifts the cap.
 # Settings (account, partitions, CPUs, memory, time, paths): slurm/env.sh.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -81,12 +82,14 @@ export EXTRA_ARGS COLLECT_ARGS
 SB=(sbatch --parsable)
 [ -n "$SLURM_ACCT" ] && SB+=(--account="$SLURM_ACCT")
 [ -n "$PART" ] && SB+=(--partition="$PART")
-ARRAY=("${SB[@]}" --array=0-$((NTASKS - 1)) --cpus-per-task="$CPUS" --mem="$MEM" --time="$WALL"
+THROTTLE=""; [ "${MAXRUN:-0}" -gt 0 ] && [ "$MAXRUN" -lt "$NTASKS" ] && THROTTLE="%$MAXRUN"
+ARRAY=("${SB[@]}" --array=0-$((NTASKS - 1))$THROTTLE --cpus-per-task="$CPUS" --mem="$MEM" --time="$WALL"
        --job-name="s_$TAG" --export=ALL,MODE="$JOBMODE",SET="$SET",OUT="$OUT",NTASKS="$NTASKS",DR4_DIR="$DR4_DIR"
        slurm/search.sbatch)
 COLLECT=("${SB[@]}" --job-name="c_$TAG" --export=ALL,MODE="$JOBMODE",SET="$SET",OUT="$OUT",DR4_DIR="$DR4_DIR")
 
-echo "run $TAG: $NTASKS tasks x $CPUS CPUs, $MEM, $WALL, partition '${PART:-default}' -> $OUT"
+AT_ONCE="${THROTTLE#%}"; AT_ONCE="${AT_ONCE:-all}"
+echo "run $TAG: $NTASKS tasks x $CPUS CPUs (at most $AT_ONCE at once), $MEM, $WALL, partition '${PART:-default}' -> $OUT"
 echo "  search args: ${EXTRA_ARGS:-none}; collect args: ${COLLECT_ARGS:-none}"
 if [ $DRY = 1 ]; then
   printf '%q ' "${ARRAY[@]}"; echo
