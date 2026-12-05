@@ -160,6 +160,11 @@ def run_search(stack, executor=None, M=50, fap=1e-3, max_companions=4,
         if not added:
             break
         known, stack = new_known, new_stack
+    if out_dir and (known or stack.trend):                     # summary: each detected orbit on the sky with the transits
+        plots.plot_orbits(stack, known, f'{out_dir}/{label}_orbits.png',
+                          f'{label}: blind search, {len(known)} companion(s) detected'
+                          + (f', trend order {stack.trend}' if stack.trend else ''),
+                          truth=[p for p in truth_plot if not isinstance(p, (tuple, list))])
     return dict(known=known, steps=steps, periods=per, unmatched=unmatched, trend=stack.trend,
                 trend_log=trend_log, stack=stack)
 

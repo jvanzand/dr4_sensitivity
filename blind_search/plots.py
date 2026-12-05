@@ -177,7 +177,132 @@ def plot_step_sim(stack, periods, dbic, sim, planets, pmin, pmax, out, title, tr
     return out
 
 
+def plot_orbits(stack, known, out, title, truth=()):
+    """Summary figure of a finished search (Judah, 2026-12-03): one column per
+    detected companion, plus one for the astrometric trend (acceleration, and
+    jerk at trend order 2) when the final model has one (added 2026-12-04).
+    Top: the signal on the sky (east left, north up): a companion's orbit from
+    its fitted Thiele-Innes constants (barycentre at the origin); the trend's
+    path over the DR4 span relative to the fitted position and proper motion
+    (origin = the channel's mean epoch). Each transit measures only the
+    along-scan offset, so it is drawn as a segment along its scan direction
+    (+-1 sigma, formal error and fitted jitter in quadrature), centred on the
+    signal's model position at the transit epoch plus the transit's along-scan
+    residual to the full model; colour = epoch. Bottom: the same along-scan
+    signal against time (data minus everything else in the model) with the
+    signal's model at each transit (open circles; each transit sees it at its
+    own scan angle). `known` = the search's final (P, e, M0) list; `stack` at
+    the final trend order. `truth` = published periods, listed in the titles."""
+    import orbit
+    plt = _plt()
+    from matplotlib.collections import LineCollection
+    coef, r, _, s2 = stack.fit_free_jitter(stack.design(known))
+    sig = np.sqrt(stack.err**2 + s2[stack.chan])
+    a = stack.is_astro
+    t, sp, cp = stack.t[a], stack.sinpsi[a], stack.cospsi[a]
+    ## each signal: (sky offsets at the transits, sky curve, marker points, title)
+    signals = []
+    for j, (P, e, M0) in enumerate(known):
+        k = stack.k_base + stack.k_comp_astro*j
+        A, B, F, G = coef[k:k + 4]
+        sma, inc, w, Om = orbit.elements_from_ti(A, B, F, G)
+        X, Y = orbit.xy(orbit.mean_anomaly(t, P, M0, stack.tref), e)
+        Xg, Yg = orbit.xy(np.linspace(0, 2*np.pi, 721), e)
+        Xp, Yp = orbit.xy(np.array([0.0]), e)               # periastron (M = 0)
+        near = [p for p in truth if abs(P/p - 1) < 0.25]
+        signals.append(dict(
+            ra=B*X + G*Y, de=A*X + F*Y, curve=(B*Xg + G*Yg, A*Xg + F*Yg), curve_label='fitted orbit',
+            marks=[((B*Xp + G*Yp)[0], (A*Xp + F*Yp)[0], 's', 'C3', 'periastron'), (0, 0, '+', '0.3', 'barycentre')],
+            title=(f'companion {j + 1}: P = {P:.0f} d' + (f' (published {near[0]:.0f} d)' if near else '')
+                   + f', e = {e:.2f}\n$a_\\star$ = {sma:.3g} mas, i = {np.degrees(inc):.0f}$^\\circ$, '
+                   f'$\\omega$ = {np.degrees(w) % 360:.0f}$^\\circ$, $\\Omega$ = {np.degrees(Om) % 360:.0f}$^\\circ$')))
+    if stack.astro_trend:
+        names = stack.baseline_names
+        cf = lambda key: sum(coef[i] for i, nm in enumerate(names) if nm.endswith(':' + key))
+        tm = t.mean()                                        # dt origin of the trend columns (one channel)
+        dt, tg = (t - tm)/365.25, np.linspace(t.min(), t.max(), 600)
+        dtg = (tg - tm)/365.25
+        path = lambda d: (cf('acc_ra')*d**2 + cf('jerk_ra')*d**3, cf('acc_dec')*d**2 + cf('jerk_dec')*d**3)
+        ax_, ad_ = 2*cf('acc_ra'), 2*cf('acc_dec')           # position = acc/2 dt^2 -> coefficient = acc/2
+        amag, pa = np.hypot(ax_, ad_), np.degrees(np.arctan2(ax_, ad_)) % 360
+        ra, de = path(dt)
+        signals.append(dict(
+            ra=ra, de=de, curve=path(dtg), curve_label='fitted trend path',
+            marks=[(0, 0, '+', '0.3', 'mean epoch')],
+            title=(f'{"acceleration" if stack.astro_trend == 1 else "acceleration + jerk"} '
+                   f'(relative to the fitted position and proper motion)\n'
+                   f'|acceleration| = {amag:.3g} mas yr$^{{-2}}$ toward PA {pa:.0f}$^\\circ$ (at the mean epoch)')))
+    n = len(signals)
+    fig = plt.figure(figsize=(8.5*n, 13))
+    gs = fig.add_gridspec(2, n, height_ratios=[1.45, 1], hspace=0.55, wspace=0.3)
+    norm = plt.Normalize(t.min() - stack.tref, t.max() - stack.tref)
+    cmap = plt.get_cmap('viridis')
+    col = cmap(norm(t - stack.tref))
+    for j, g in enumerate(signals):
+        ra, de = g['ra'], g['de']
+        sig_al = (ra*sp + de*cp) + r[a]                    # this signal along the scan + residual
+        px, py = ra + r[a]*sp, de + r[a]*cp
+        seg = np.stack([np.column_stack([px - sig[a]*sp, py - sig[a]*cp]),
+                        np.column_stack([px + sig[a]*sp, py + sig[a]*cp])], axis=1)
+        ax = fig.add_subplot(gs[0, j])
+        ax.plot(*g['curve'], color='k', lw=2, zorder=3, label=g['curve_label'])
+        ax.add_collection(LineCollection(seg, colors=col, lw=1.6, alpha=0.8, zorder=2))
+        ax.scatter(px, py, c=col, s=22, zorder=4, edgecolors='none',
+                   label=f'DR4 transits ({a.sum()}): model + along-scan residual,\nsegment = $\\pm 1\\sigma$ along the scan')
+        for x, y, m, c, lab in g['marks']:
+            ax.plot(x, y, m, color=c, ms=9 if m == 's' else 14, mew=2, zorder=5 if m == 's' else 1, label=lab)
+        ax.set_aspect('equal', adjustable='datalim')
+        ax.invert_xaxis()
+        ax.set_xlabel(r'$\Delta\alpha^*$ (mas)')
+        ax.set_ylabel(r'$\Delta\delta$ (mas)')
+        ax.set_title(g['title'], fontsize=14)
+        ax.legend(loc='upper center', bbox_to_anchor=(0.5, -0.17), ncol=2, fontsize=10.5, frameon=False)
+        ## along-scan signal against time
+        ax2 = fig.add_subplot(gs[1, j])
+        ax2.errorbar(t - stack.tref, sig_al, sig[a], fmt='none', ecolor='0.6', lw=1, zorder=1)
+        ax2.scatter(t - stack.tref, sig_al, c=col, s=26, zorder=3, edgecolors='none',
+                    label='data $-$ rest of the model')
+        ax2.scatter(t - stack.tref, ra*sp + de*cp, s=60, facecolors='none', edgecolors='k', lw=1.2, zorder=4,
+                    label='model at each transit (its scan angle)')
+        ax2.axhline(0, color='0.5', lw=1)
+        ax2.set_xlabel('time $-$ mid-baseline (d)')
+        ax2.set_ylabel('along-scan offset (mas)')
+        if j == 0:
+            figtools.legend_clear(ax2, fontsize=10.5, frameon=False)
+    cb = fig.colorbar(plt.cm.ScalarMappable(norm=norm, cmap=cmap), ax=fig.axes, shrink=0.5, pad=0.02)
+    cb.set_label('time $-$ mid-baseline (d)')
+    fig.suptitle(title, fontsize=16)
+    figtools.check_legends(fig)
+    fig.savefig(out, dpi=200, bbox_inches='tight')
+    plt.close(fig)
+    return out
+
+
+def redraw_orbits(summary, out=None):
+    """`plot_orbits` from a saved search (validation/dr4_search.py summary.json:
+    data path, found orbits, trend order), without searching again. Writes
+    <summary dir>/<system>_orbits.png unless `out` is given."""
+    import json
+    import data
+    import model
+    s = json.load(open(summary))
+    if not s['found'] and not s.get('trend'):          # nothing detected: no figure
+        return None
+    stack = model.Stack([data.load_gaia_dr4(s['data'], seed=int(s['source_id']) % 2**32)],
+                        jitter_prior='pairs' if s['settings'].get('jitter_prior') == 'pairs' else None)
+    stack = stack.with_trend(s.get('trend') or 0)
+    known = [(f['P_d'], f['e'], np.radians(f['M0_deg'])) for f in s['found']]
+    out = out or os.path.join(os.path.dirname(summary), f"{s['system']}_orbits.png")
+    truth = [c['P_pub_d'] for c in s.get('companions', [])]
+    return plot_orbits(stack, known, out, f"{s['system']}: blind search of the DR4 epoch astrometry, "
+                       f"{len(known)} companion(s) detected"
+                       + (f", trend order {stack.astro_trend}" if stack.astro_trend else ''), truth=truth)
+
+
 if __name__ == '__main__':
+    if '--orbits' in sys.argv:          # python -I blind_search/plots.py --orbits SUMMARY.json [OUT.png]
+        i = sys.argv.index('--orbits')
+        print('wrote', redraw_orbits(*sys.argv[i + 1:i + 3]))
     if '--test' in sys.argv:
         import data
         import model

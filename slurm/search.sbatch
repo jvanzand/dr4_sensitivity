@@ -9,6 +9,7 @@
 # e.g. "--M 10 --max-companions 1 --systems A B" for a smoke run), SET (synthetic only:
 # benchmarks, census or fitset, benchmark.py --set; submit.sh census|fitset sets MODE=synthetic
 # and SET=census|fitset).
+#   MODE=inject     validation/inject_dr4.py --kind $KIND (real | gaiamock): completeness-map injections
 # Each task skips what is already done, so a resubmitted array resumes.
 #SBATCH --job-name=dr4search
 #SBATCH --cpus-per-task=16
@@ -40,6 +41,10 @@ case "$MODE" in
     python -I synthetic/benchmark.py "${SETARG[@]}" generate --task "$TASK" --ntasks "$NTASKS" "${EXTRA[@]+"${EXTRA[@]}"}"   # ignores --M etc.
     python -I synthetic/benchmark.py "${SETARG[@]}" run --task "$TASK" --ntasks "$NTASKS" --cpus "$NCPU" \
         --resume --out "$OUT" "${EXTRA[@]+"${EXTRA[@]}"}"
+    ;;
+  inject)
+    python -I validation/inject_dr4.py --kind "${KIND:?set KIND=real or gaiamock}" --dr4-dir "$DR4_DIR" --out "$OUT" \
+        --task "$TASK" --ntasks "$NTASKS" --cpus "$NCPU" "${EXTRA[@]+"${EXTRA[@]}"}"
     ;;
   *) echo "unknown MODE '$MODE'" >&2; exit 2 ;;
 esac

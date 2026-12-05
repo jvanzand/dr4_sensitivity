@@ -141,7 +141,6 @@ SWEEPS-4 b,SWEEPS-4,NEA,transit+RV,true mass,orbit and mass,4.2,none,3.8,none,,0
 Kepler-406 c,Kepler-406,NEA,transit+RV,true mass,orbit,4.62332,none,0.009,published,1.0,0.055552666238799155,none
 Kepler-113 c,Kepler-113,NEA,RV-only,M sin i,orbit,8.925076369,none,0.0033181,published,0.3798,0.0779093423,none
 Kepler-10 b,Kepler-10,NEA,RV-only,M sin i,orbit,0.837491331,none,0.01150885,published,2.72089,0.0166060414,none
-SWEEPS-11 b,SWEEPS-11,NEA,transit+RV,true mass,orbit,1.796,none,9.7,published,,0.03,none
 Kepler-97 b,Kepler-97,NEA,RV-only,M sin i,orbit,2.586638081,none,0.01066696,published,1.69303,0.0356181937,none
 Kepler-9 d,Kepler-9,NEA,RV-only,M sin i,orbit,1.59295975,none,0.026473,published,4.53474,0.0269056221,none
 CoRoT-24 b,CoRoT-24,NEA,transit+RV,true mass,mass,5.1134,published,0.018,none,2.1,0.056,published

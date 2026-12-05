@@ -729,6 +729,9 @@ def build_census():
         (f'M sin i (or true mass) <= {MSINI_MAX_MJ} M_J', df.mass_mj <= MSINI_MAX_MJ),
         (f'SMA <= {SMA_MAX_AU} AU', df.sma_au <= SMA_MAX_AU),
         ('stellar mass and distance known', df.st_mass.notna() & df.dist_pc.notna()),
+        ## Hosts with no Gaia DR3 source_id (mostly G < 3 giants) have no DR4 epoch
+        ## astrometry to search (Judah, 2026-12-03)
+        ('host has a Gaia DR3 source_id', df.source_id.notna()),
     ]
     keep = np.ones(len(df), bool)
     cutflow = []

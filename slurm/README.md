@@ -1,7 +1,7 @@
 # slurm: blind-search runs on a Slurm cluster
 
 1. `env.sh` holds the Sirius settings (filled in 2026-12-02: account `bowler`, partition `main`,
-   Miniforge, results in `/nodes/siriusb/work/bowler/judahvz/dr4_results`).
+   Miniforge, results in `validation/results/` (gitignored; large runs in `/nodes/siriusb/work/bowler/judahvz/dr4_results`)).
 2. From the repository root on the login node, test first, then run:
 
 ```bash

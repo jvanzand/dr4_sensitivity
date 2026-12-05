@@ -26,6 +26,7 @@ export NTASKS_DR4="${NTASKS_DR4:-50}"                # 686 fit-set systems -> ab
 export NTASKS_SYNTHETIC="${NTASKS_SYNTHETIC:-20}"    # 100 benchmark datasets -> 5 per task
 export NTASKS_CENSUS="${NTASKS_CENSUS:-20}"          # 925 census datasets (185 hosts x 5 seeds) -> about 46 per task
 export NTASKS_FITSET="${NTASKS_FITSET:-40}"          # fitset: 5 x the systems with a DR4 file (357 -> 1785 datasets, ~45 per task)
+export NTASKS_INJECT="${NTASKS_INJECT:-40}"          # injections: 9 per star (357 real -> 3213, ~80 per task)
 # At most MAXRUN array tasks run at once (sbatch --array=...%MAXRUN), so a long run leaves room
 # for others: Sirius has no per-user limits (2026-12-02). Default 8 x 16 CPUs = 128, half of the
 # cluster (2 nodes x 128). MAXRUN=0 removes the cap (e.g. a short burst on an idle cluster).
@@ -33,7 +34,9 @@ export MAXRUN="${MAXRUN:-8}"
 
 # Data and results (large; keep them outside the repository, on siriusb's /work).
 export DR4_DIR="${DR4_DIR:-/nodes/siriusb/work/bowler/judahvz/dr4_epoch_astrometry/derived}"   # <source_id>.csv per system
-export RESULTS_ROOT="${RESULTS_ROOT:-/nodes/siriusb/work/bowler/judahvz/dr4_results}"
+## Results in the repo (gitignored validation/results/; Judah, 2026-12-04). Large runs (step figures,
+## GB scale) go to siriusb instead: RESULTS_ROOT=/nodes/siriusb/work/bowler/judahvz/dr4_results
+export RESULTS_ROOT="${RESULTS_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/validation/results}"
 
 # One thread per process: the parallelism is the process pool.
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1

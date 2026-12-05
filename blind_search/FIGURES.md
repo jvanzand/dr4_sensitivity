@@ -8,6 +8,8 @@ are written to the gitignored `results/` folders and can be redrawn from saved f
 | Code | What it draws | Output |
 |---|---|---|
 | `plots.plot_step_sim`, called by `search.run_search(out_dir=..., label=...)` | one search step: the real ΔBIC periodogram with example noise-sampled periodograms and the simulated threshold; the histogram of the noise-sampled datasets' highest peaks with the Gumbel fit; the residuals before and after adding the detected companion | `<out_dir>/<label>_step<k>.png` |
+| `plots.plot_orbits`, called by `search.run_search(out_dir=..., label=...)` after the last step (added 2026-12-03) | summary of a finished search: each detected companion's fitted orbit on the sky (east left), every DR4 transit drawn as a $\pm1\sigma$ segment along its scan direction at model position + along-scan residual, coloured by epoch; below, the along-scan signal against time with the model at each transit | `<out_dir>/<label>_orbits.png` |
+| `plots.redraw_orbits` (`python -I blind_search/plots.py --orbits SUMMARY.json [OUT]`) | the same figure from a saved `validation/dr4_search.py` summary.json (no search) | `<summary dir>/<system>_orbits.png` |
 | `plots.redraw_step` | the same figure, redrawn from a step saved by `search.run_search(save_dir=...)` (no search) | any path |
 | `figtools.legend_clear`, `figtools.check_legends` | legends placed where they cover no data, and the check run before every save | (helpers) |
 | `injection/injection_map.py plot` (`plot_map`) | the injection/recovery map: every injection with smoothed completeness contours | `injection/figures/<results-file-stem>.png` |

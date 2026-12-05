@@ -1,0 +1,26 @@
+- The main goal of the paper I'm working on is to demonstrate 
+which of the known RV exoplanets Gaia is sensitive to.
+- The current plan for the structure of the paper is:
+    - Introduction: Motivate the work with Gaia and the fact that people will be doing blind searches
+    - Sample selection: Describe the cuts I used to get the systems I got
+    - Blind search: Describe the search algorithm, noting its limitations (ie, it's not for detailed fitting)
+    - Result 1: Sensitivity map of the real companions and their 
+        detection status. Do this with the real planets (main result)
+        and with injected planets (secondary)
+    - Result 2: Comparison between literature and fitted parameters. 
+        This part will likely involve full Octofitter fits for 
+        better comparison rather than the max-likelihood initial 
+        fits. It can be in two parts: DR4 only and DR4 + all data
+    - Discussion 1: Compare empirical sensitivity to predicted (maybe Lammers+Winn). Use that to revise planet yield estimates.
+    - Discussion 2: Discuss any big differences in literature vs. fitted parameters. Are there biases?
+    - Conclusion: summarize and point to future work (demographics)
+
+- Key to-dos:
+    - Establish and streamline all code needed to produce the Sample,
+    perform the search, and create the completeness maps
+    - Polish explanatory figures that will go in the paper.
+    These include the periodogram search, 2D orbit fit plots, single-system
+    step plots, full injection/recovery plots, and diagrams such as those
+    for sample selection and blind planet searches.
+    - Later: collect RVs, download latest Octofitter in preparation for
+    full runs to compare fitted vs. literature parameters.
